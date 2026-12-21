@@ -1,8 +1,8 @@
-# QuadraFit 0.6 · Guida pratica
+# QuadraFit 0.7 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.6.0/downloads/0.6.0/quadrafit-0.6.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.7.0/downloads/0.7.0/quadrafit-0.7.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
-Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
+Per correggere una zona vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 ## Prima retopologia
 
@@ -14,6 +14,38 @@ Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipe
 6. Per impostazione iniziale il render usa la sorgente. **Alterna mesh nel render** cambia quale delle due mesh viene renderizzata. Controlla le icone della camera se hai creato più versioni. Per esportare solo la retopologia selezionala e usa **Selected Objects** nelle opzioni di esportazione.
 
 Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre oggetti e 6.000 quad il budget complessivo è circa 18.000. Ogni oggetto riceve una mesh distinta. Esc conserva gli oggetti già elaborati.
+
+## Ricostruire una parte da una foto
+
+Per esempio, per rifare la mano sinistra di un personaggio, prepara una foto della sola mano sinistra nella stessa posa e vista del modello. Usa preferibilmente un **PNG trasparente** con un margine libero su tutti i lati. Vanno bene anche JPG o WebP con sfondo uniforme e ben distinto dal soggetto, fino a 32 megapixel. Una foto della figura intera produrrebbe un personaggio intero in miniatura al posto della mano.
+
+### Preparare il motore una volta
+
+Il pannello **N → QuadraFit → Parti e ricostruzione AI** funziona anche senza rete per individuare, selezionare e separare le parti. Per creare nuova geometria installa il motore.
+
+1. Installa **Python 3.12** a 64 bit da [python.org](https://www.python.org/downloads/). Sono supportate anche le versioni 3.11 e 3.13 con `venv` e `pip`. Su Mac apri anche **Install Certificates.command** nella cartella di Python in Applicazioni e riavvia Blender.
+2. In Blender consenti temporaneamente **Edit → Preferences → System → Network → Allow Online Access**. Seleziona una mesh, premi **Installa TripoSR locale** e conferma. Servono circa 1,5 GB liberi e una piattaforma per cui siano disponibili i pacchetti binari di ONNX Runtime, NumPy, Pillow e scikit-image. La compatibilità macOS dipende anche dalla versione del sistema e dal processore.
+3. Il plugin installa le librerie da PyPI in un ambiente separato e scarica circa 436 MB di pesi da Hugging Face in `~/.quadrafit/triposr-v1`. Controlla la barra di stato. Quando compare **Reference** puoi disabilitare l'accesso a Internet. Per le ricostruzioni il processo usa la CPU locale. La foto e la mesh restano sul computer.
+
+Se Blender non trova Python, dal Terminale nella cartella del progetto puoi eseguire `python3.12 -I quadrafit/triposr_worker.py --setup`. Se hai soltanto lo ZIP, estrai una seconda copia ed esegui `python3.12 -I triposr_worker.py --setup` nella cartella che contiene quel file. Il comando permette anche di ripetere l'installazione e verificare i pesi. In caso di errore SSL verifica i certificati di Python. Per liberare spazio dopo la disinstallazione, chiudi Blender e rimuovi solo la cartella `triposr-v1` indicata sopra.
+
+### Selezionare la zona
+
+1. Lavora su una **mesh singola** nella posa di riposo con le shape key di espressione a zero. La procedura considera la geometria di base, prima dei modificatori. Per un bipede senza pesi usa una posa A o T con piedi separati, Z locale in alto, fronte verso −Y e braccia staccate dal busto.
+2. Premi **Individua parti**. Il pannello indica se ha usato i pesi dei gruppi riconosciuti o una stima dalle proporzioni. Puoi ottenere fino a 15 zone. Testa, busto e bacino sono centrali. Braccio, avambraccio, mano, coscia, gamba e piede sono distinti per lato anatomico.
+3. Scegli **Mano sinistra → Seleziona**. In Edit Mode aggiungi o togli facce, lasciando alcune file di raccordo attorno al difetto. Puoi anche selezionare direttamente le facce senza alcun riconoscimento automatico. **Assegna alla parte** aggiorna le etichette delle facce selezionate. Per togliere una faccia da una zona assegnala alla zona confinante. **Individua parti** ricalcola tutte le etichette e sostituisce le correzioni.
+4. In alternativa usa **Dividi copie** in Object Mode e clicca il pezzo da rifare. Per distinguere le parti a colori imposta **Solid → Color → Object** nelle opzioni della vista. Sono copie statiche con materiali e UV attiva, separate lungo i confini. Possono avere bordi aperti. Il comando conserva il collegamento alle facce del personaggio completo. Se ne cambi la geometria, ripeti la divisione dalla sorgente.
+
+Per vestiti separati, mani sovrapposte, proporzioni insolite o soggetti in posa, controlla il contorno a mano. Il riconoscimento delle zone usa regole geometriche e pesi, mentre l'IA ricostruisce il volume dalla foto.
+
+### Generare e confrontare
+
+1. Scegli **Reference** e la vista da cui è stata presa l'immagine. Prova **96³**, oppure **64³** per una bozza. A 128³ e 160³ aumentano tempo e memoria, senza garanzia di dettagli più fedeli. Premi **Ricostruisci da immagine**. In Edit Mode contano le facce selezionate. In Object Mode conta la parte del menu o il pezzo separato attivo. Procedi con una parte e una foto per volta. **Esc** interrompe il processo.
+2. La superficie triangolare **TripoSR** è un oggetto separato, inizialmente escluso dal render. Guarda i colori in **Material Preview**. Controlla l'allineamento davanti e di lato. Usa **G**, **R** e **S** per spostare, ruotare e scalare il pezzo. Con **Alt+Z** puoi vedere le sovrapposizioni.
+3. Prova **Intensità 0,55** e **File di raccordo 4**, quindi **Adatta su copia**. Il comando avvicina la superficie interna della selezione alla nuova forma e mantiene fisso il bordo condiviso. Ottieni una copia del personaggio intero con la topologia, i materiali, le UV e i pesi di partenza. La copia usa il rig esistente. Per il rig Bipede FK il plugin ripete le otto prove di deformazione.
+4. Trascina **Prima / dopo** per dosare la shape key. Controlla il profilo, le giunzioni, la texture e le tue pose reali. Riesegui **Verifica deformazioni** dopo aver cambiato il cursore. **Usa revisione nel render** abilita la copia. **Torna alla sorgente** permette di ripartire dalla versione precedente. Per esportare seleziona solo la versione desiderata e il suo rig.
+
+**Limiti della singola immagine**. TripoSR stima il retro e può confondere dita, palpebre, orecchie e parti sottili. La nuova superficie ha colori per vertice. La copia adattata mantiene la vecchia texture. Lo spostamento dei vertici conserva i collegamenti esistenti, quindi non separa dita fuse, non aggiunge cavità né crea da solo un rig facciale. Per cambiamenti strutturali usa la superficie generata come riferimento per una nuova retopologia e controlla i raccordi prima dell'animazione.
 
 ## Scegli il profilo
 

@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "quadrafit"
-version = "0.6.0"
+version = "0.7.0"
 name = "QuadraFit"
 tagline = "Draw surface loops or automatically retopologize a full mesh"
 maintainer = "QuadraFit contributors"
@@ -10,4 +10,5 @@ blender_version_min = "4.3.0"
 license = ["SPDX:GPL-3.0-or-later"]
 
 [permissions]
-files = "Exchange temporary mesh data with local Blender"
+files = "Read references and store local weights and temporary mesh data"
+network = "Download TripoSR and dependencies on explicit installation"

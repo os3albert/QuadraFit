@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.6.0/downloads/0.6.0/quadrafit-0.6.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.7.0/downloads/0.7.0/quadrafit-0.7.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.6.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+**0.7.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,9 +12,17 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.6.0.zip** dal [pacchetto della versione 0.6.0](downloads/0.6.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.7.0.zip** dal [pacchetto della versione 0.7.0](downloads/0.7.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
+
+## Ricostruzione locale da immagine
+
+In **Parti e ricostruzione AI** premi **Individua parti** e scegli la zona da correggere, oppure seleziona direttamente le facce. **Dividi copie** crea fino a 15 pezzi selezionabili su un bipede. Il riconoscimento usa i pesi del rig e le proporzioni della mesh.
+
+Con **Installa TripoSR locale** aggiungi il motore opzionale da circa 436 MB più librerie. Richiede Python 3.11–3.13. Ritaglia la foto della sola zona, scegli **Ricostruisci da immagine**, allinea la nuova superficie e premi **Adatta su copia**. Il cursore **Prima / dopo** conserva il controllo sulla modifica. Il retro è stimato. La copia mantiene la topologia di partenza e non può separare dita fuse o aggiungere articolazioni.
+
+[Guida alla selezione e alle reference](GUIDA.md#ricostruire-una-parte-da-una-foto) · [TripoSR di Tripo AI e Stability AI](https://huggingface.co/stabilityai/TripoSR) · [Esportazione ONNX di fernandotonon](https://huggingface.co/fernandotonon/QtMeshEditor-triposr-onnx)
 
 ## Animazione corporea
 

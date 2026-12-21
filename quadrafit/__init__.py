@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from bpy.props import BoolProperty, FloatProperty, EnumProperty, IntProperty, PointerProperty
 from mathutils import Matrix, Vector
-from . import drawing, fields, geometry, operators, rig
+from . import drawing, fields, geometry, operators, rig, ai, parts
 
 
 class QFSettings(bpy.types.PropertyGroup):
@@ -296,6 +296,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             return
         if obj and obj.type == 'MESH' and context.mode in {'EDIT_MESH', 'PAINT_WEIGHT'}:
             if context.mode == 'EDIT_MESH':
+                ai.draw(layout, context)
                 layout.label(text="Seleziona spigoli per guidare il flusso")
                 layout.operator("mesh.qf_guide", text="Segna guida").clear = False
                 layout.operator("mesh.qf_guide", text="Rimuovi guida").clear = True
@@ -312,6 +313,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         if not obj or obj.type != 'MESH' or context.mode != 'OBJECT':
             layout.label(text="Seleziona una mesh in Object Mode")
             return
+        ai.draw(layout, context)
         layout.label(text=f"{len(obj.data.polygons):,} facce di base", icon='MESH_DATA')
         if obj.get("qf_source"):
             box = layout.box()
@@ -459,16 +461,18 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    bpy.types.Scene.qf_ai = PointerProperty(type=ai.QFAISettings)
     bpy.types.Scene.quadrafit = PointerProperty(type=QFSettings)
 
 
 def unregister():
+    del bpy.types.Scene.qf_ai
     del bpy.types.Scene.quadrafit
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

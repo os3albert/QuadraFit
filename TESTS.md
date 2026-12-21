@@ -59,6 +59,16 @@ Il [metodo per bipedi](ANIMAZIONE.md) è indipendente dai risolutori generici. I
 
 Su Blender 4.3.2 e 5.3.1 per Linux, senza pollici e con obiettivo 14.500, il manichino ha prodotto 13.855 quad e 54 poli. Tutte le otto prove hanno rispettato le soglie. Il controllo interattivo su 5.3.1 avvia anche il calcolo modale sul manichino e verifica il passaggio a Pose Mode. Il test copre una famiglia limitata di geometrie. La risoluzione e la versione del remeshing voxel possono cambiare i valori ottenuti.
 
+## Regressioni della versione 0.7.0
+
+Il test offline `tests/ai_parts.py` costruisce un manichino, verifica le 15 regioni sull'attributo intero di faccia `qf_body_part`, modifica l'assegnazione e controlla UV, materiali e corrispondenza tra copie e facce originali. Una superficie sintetica sostituisce il risultato del modello per testare l'adattamento senza scaricare nulla. Il test richiede che la sorgente rimanga integra e che tutti i vertici usati dalle facce esterne, incluso il bordo condiviso, mantengano le coordinate. Verifica anche il rifiuto di indici non validi, pezzi modificati e sorgenti cambiate, oltre al ripristino del render.
+
+Per eseguire la stessa prova con inferenza reale dopo l'installazione locale, usa `blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py -- /percorso/testa.png`. Fornisci una testa ritagliata su sfondo trasparente. Il test usa un volume 64³ sulla CPU e richiede una superficie generata con più di 100 facce.
+
+Il motore usa [TripoSR](https://github.com/VAST-AI-Research/TripoSR) di Tripo AI e Stability AI, con [encoder INT8 e decoder ONNX](https://huggingface.co/fernandotonon/QtMeshEditor-triposr-onnx/tree/01b2f1add36601f964a89fd8a3159919ced4aa40) pubblicati da fernandotonon sotto licenza MIT. I pesi sono esterni allo ZIP. Il processo Python separato verifica gli SHA-256 prima dell'inferenza, centra la reference su grigio a 512 × 512 e campiona la densità a blocchi. Marching cubes estrae l'isosuperficie a soglia 25. Il decoder calcola i colori per vertice.
+
+La proiezione su BVH attenua gli spostamenti per distanza dal bordo e li diffonde sul grafo dei vertici coincidenti. Riduce localmente i passi che rovescerebbero triangoli o renderebbero concavi gli angoli dei quad. Il controllo è locale e non esclude compenetrazioni distanti. La verifica del rig FK usa le stesse otto pose della versione 0.6.0.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -66,12 +76,13 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.6.0.zip
+blender -b --command extension validate dist/quadrafit-0.7.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
 blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
+blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 
