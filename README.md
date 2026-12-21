@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.5.0/downloads/0.5.0/quadrafit-0.5.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.6.0/downloads/0.6.0/quadrafit-0.6.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.5.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+**0.6.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,9 +12,17 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.5.0.zip** dal [pacchetto della versione 0.5.0](downloads/0.5.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.6.0.zip** dal [pacchetto della versione 0.6.0](downloads/0.6.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
+
+## Animazione corporea
+
+Seleziona una mesh intera in posa A e usa **Animazione · Bipede FK → Retopologia completa**. Il nuovo motore costruisce anelli integrati per occhi, bocca, gomiti, polsi e ginocchia. Aggiunge un rig FK di 16 o 18 ossa, pesi normalizzati e otto shape key correttive. Prova automaticamente otto pose. **Seleziona anelli anatomici** mostra le zone controllate e **Entra in Pose Mode** apre lo scheletro.
+
+Il profilo è studiato per bipedi stilizzati rivolti verso −Y con Z in alto e piedi separati. Crea un guscio unico, con vestiti incorporati e dita lunghe unite. L'animazione facciale, le dita indipendenti e la simulazione degli abiti richiedono lavorazioni aggiuntive. Controlla il render e la deformazione nelle pose che userai.
+
+[Guida al rig](GUIDA.md#animare-un-personaggio-con-bipede-fk) · [Criteri, fonti e prove di deformazione](ANIMAZIONE.md)
 
 ## Profili pronti
 
@@ -40,11 +48,12 @@ Premi **Retopologia completa**. Il valore iniziale è 4.000 quad. Il motore auto
 
 - **Modelli composti da più oggetti**. Seleziona le parti e abilita **Tutte le mesh selezionate**. Ogni oggetto riceve lo stesso target individuale. Le parti restano separate. Esc interrompe il calcolo conservando i risultati già completati.
 - **Confronto**. Con il risultato attivo usa **Alterna reticolo e solido**. L'originale resta abilitato per il render secondo le sue impostazioni iniziali. Le nuove mesh sono escluse dal render finché non usi **Alterna mesh nel render**. Se crei più varianti, controlla anche le icone della camera nell'Outliner.
-- **Animazione**. Prova il profilo Animazione e dipingi le zone di flessione prima del calcolo. Usa **Seleziona poli interni** per controllare i vertici con valenza diversa da quattro. Prova le deformazioni con il rig prima di approvare la mesh.
+- **Animazione**. Per una retopologia generica senza il nuovo rig, prova la regolazione rapida Animazione e dipingi le zone di flessione prima del calcolo. Usa **Seleziona poli interni** per controllare i vertici con valenza diversa da quattro. Prova le deformazioni con il rig prima di approvare la mesh.
 
 | Motore | Quando utilizzarlo |
 | --- | --- |
 | Automatico | Prima prova su un modello intero. Confronta i candidati compatibili e usa Gabbia come recupero. |
+| Bipede FK | Personaggio stilizzato intero in posa A. Ricostruisce i raccordi, genera il rig e valuta le pose. |
 | Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
 | Sezioni | Volumi organici allungati e chiusi, con un solo contorno trasversale. Crea anelli e due calotte a quad. Disattiva spigoli vivi e simmetria. |
 | Gabbia | Forme ramificate, superfici aperte, oggetti con più componenti. Può introdurre molti poli. |
@@ -60,6 +69,7 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 | --- | --- |
 | Fascia | Traccia due o più linee aperte lungo una guancia o una piega. |
 | Anelli | Disegna contorni chiusi, uno dentro l'altro, intorno a un occhio o alla bocca. Il tratto viene chiuso automaticamente. |
+| Bipede FK | Personaggio stilizzato intero in posa A. Ricostruisce i raccordi, genera il rig e valuta le pose. |
 | Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
 | Sezioni | Trascina un segmento trasversale sul braccio, col punto medio sul braccio. Ripeti più avanti. Il piano di taglio segue il segmento e attraversa anche il lato nascosto. |
 
@@ -72,7 +82,7 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 - **Densità** apre Weight Paint sul gruppo `QF_Density`. Dipingi di rosso per richiamare più vertici. **Flessione** usa `QF_Flex` per aumentare la densità e penalizzare i poli nelle aree che si piegano.
 - **Curvatura** aumenta l'influenza nei punti in cui le normali cambiano direzione. L'effetto dipende dalla risoluzione della sorgente.
 - **Modifica guide** apre Edit Mode. Seleziona spigoli, premi **Segna guida** e torna in Object Mode. Questi spigoli attraggono i vertici durante il rilassamento. Usa i tratti manuali per imporre file di quad. L'attrazione richiede almeno un passo di rilassamento.
-- **Rifinitura e output** permette di trasferire i materiali, la mappa UV attiva e i gruppi di vertici con i rispettivi pesi. Le UV e i pesi sono opzionali. Controlla cuciture, aree sottili e superfici vicine. Il nuovo oggetto fotografa la mesh valutata con i modificatori visibili e la posa corrente. Per trasferire pesi usa la posa di riposo. Il rig, le shape key e lo stack di modificatori restano sull'originale.
+- **Rifinitura e output** permette di trasferire i materiali, la mappa UV attiva e i gruppi di vertici con i rispettivi pesi. Le UV e i pesi sono opzionali. Controlla cuciture, aree sottili e superfici vicine. Il nuovo oggetto fotografa la mesh valutata con i modificatori visibili e la posa corrente. Per trasferire pesi usa la posa di riposo. Il rig, le shape key e lo stack di modificatori della sorgente restano sull'originale. Bipede FK crea rig, pesi e correzioni propri.
 
 ![Nodo prima e dopo il remeshing](preview.png)
 

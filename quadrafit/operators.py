@@ -75,7 +75,8 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
     bl_idname = "object.qf_preset"
     bl_label = "Applica profilo"
     bl_options = {'UNDO'}
-    mode: EnumProperty(items=[("OPTIMAL", "Ottimale", "Confronto automatico, 6000 quad"),
+    mode: EnumProperty(items=[("BIPED","Bipede FK","Posa A, guscio unico, pollici e rig FK"),
+                              ("OPTIMAL", "Ottimale", "Confronto automatico, 6000 quad"),
                               ("CHARACTER", "Character", "16000 quad, curvature, UV e pesi"),
                               ("SOLID", "Solidi geometrici", "4000 quad, spigoli e contorni"),
                               ("FAST", "Bozza", ""), ("ART", "Organico", ""),
@@ -84,19 +85,25 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
     def execute(self, context):
         cfg = context.scene.quadrafit
         presets = {
+            "BIPED": (14500, 1, 0, 0., False, False),
             "OPTIMAL": (6000, 2, 3, 0.0, False, False),
             "CHARACTER": (16000, 2, 4, 0.35, False, True),
             "SOLID": (4000, 3, 0, 0.0, True, False),
         }
         if self.mode in presets:
             cfg.target, cfg.attempts, cfg.steps, cfg.curvature, cfg.sharp, cfg.weights = presets[self.mode]
-            cfg.method = 'AUTO'
+            cfg.method = "BIPED" if self.mode == "BIPED" else "AUTO"
             cfg.mirror = 'NONE'
             cfg.repair = cfg.boundary = cfg.strict = True
             cfg.rebuild = 'OFF' if cfg.sharp else 'AUTO'
             cfg.resolution = 0
             cfg.paint = cfg.guides = cfg.materials = True
-            cfg.uv = self.mode == "CHARACTER"
+            cfg.uv = self.mode in {"CHARACTER","BIPED"}
+            if self.mode == "BIPED":
+                cfg.batch = cfg.strict = cfg.paint = cfg.guides = False
+                cfg.rebuild = "OFF"
+                for key in ("chin", "eye_height", "lip_height", "eye_spacing", "thumb"):
+                    cfg.property_unset(key)
             cfg.bias, cfg.gain, cfg.pull, cfg.seed = 0, 2, 0.8, 0
             self.report({'INFO'}, f"Profilo applicato · {cfg.target} quad per oggetto")
             return {'FINISHED'}

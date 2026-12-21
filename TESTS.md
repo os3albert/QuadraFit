@@ -53,6 +53,12 @@ Per la modalità asimmetrica si allunga una sola metà di un'icosfera. Gli estre
 
 La verifica conta i quad con almeno un angolo non convesso nel piano locale e le coppie di facce intersecate senza vertici in comune, rilevate con BVH. Il costo aumenta di 0,02 per ciascun difetto. Solo su una componente chiusa si tenta di attenuare gli incroci con rilassamento locale, fino a otto passaggi. Due cubi sovrapposti verificano che le componenti distinte restino in posizione. In Automatico, su un volume ricostruito, il motore può terminare la ricerca se Flusso organico rispetta la firma, lo scarto dal target è al massimo del 12%, RMS è inferiore allo 0,8%, il difetto medio di forma è sotto 0,20 e i due conteggi sono nulli. Questi controlli non certificano la deformabilità del modello.
 
+## Regressioni della versione 0.6.0
+
+Il [metodo per bipedi](ANIMAZIONE.md) è indipendente dai risolutori generici. Il test costruisce un manichino da ellissoidi e li unisce con i voxel di Blender. Conserva la sorgente, controlla il guscio, i vertici degli anelli, la normalizzazione dei pesi, le otto correzioni, le distanze in posa e l'assenza di oggetti e mesh di prova residui. Fa ruotare un solo avambraccio e verifica che la mano si sposti, che il driver risponda e che la verifica delle pose lasci intatta la rotazione dell'utente.
+
+Su Blender 4.3.2 e 5.3.1 per Linux, senza pollici e con obiettivo 14.500, il manichino ha prodotto 13.855 quad e 54 poli. Tutte le otto prove hanno rispettato le soglie. Il controllo interattivo su 5.3.1 avvia anche il calcolo modale sul manichino e verifica il passaggio a Pose Mode. Il test copre una famiglia limitata di geometrie. La risoluzione e la versione del remeshing voxel possono cambiare i valori ottenuti.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -60,11 +66,12 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.5.0.zip
+blender -b --command extension validate dist/quadrafit-0.6.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
+blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 

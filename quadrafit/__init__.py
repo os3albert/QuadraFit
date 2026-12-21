@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from bpy.props import BoolProperty, FloatProperty, EnumProperty, IntProperty, PointerProperty
 from mathutils import Matrix, Vector
-from . import drawing, fields, geometry, operators
+from . import drawing, fields, geometry, operators, rig
 
 
 class QFSettings(bpy.types.PropertyGroup):
@@ -17,10 +17,17 @@ class QFSettings(bpy.types.PropertyGroup):
                         description="Elabora in sequenza le parti selezionate con lo stesso target per ogni oggetto")
     method: EnumProperty(name="Motore", items=[
         ("AUTO", "Automatico", "Valuta i motori compatibili con la forma e le impostazioni"),
+        ("BIPED", "Bipede FK", "Costruisce un corpo unico in posa A con scheletro e pesi"),
         ("LOFT", "Sezioni", "Anelli e due calotte a quad per un volume chiuso non ramificato"),
         ("CAGE", "Gabbia", "Riduce e suddivide i poligoni su forme ramificate o con bordi aperti"),
         ("QUAD", "QuadriFlow", "Confronta solo varianti di QuadriFlow"),
         ("FLOW", "Flusso organico", "Accoppia triangoli e adatta griglie di quad su più livelli")])
+    thumb: BoolProperty(name="Pollici separati", default=True)
+    chin: FloatProperty(name="Mento", description="Altezza normalizzata tra −1 e 1, zero per la stima",
+                        min=0, max=.8, default=0)
+    eye_spacing: FloatProperty(name="Semidistanza occhi", min=.08, max=.11, default=.095)
+    eye_height: FloatProperty(name="Altezza occhi", min=.714, max=.755, default=.734)
+    lip_height: FloatProperty(name="Altezza bocca", min=.539, max=.58, default=.565)
     rebuild: EnumProperty(name="Ricostruzione", items=[
         ("AUTO", "Automatica", "Usa un volume di lavoro per importazioni molto frammentate con bordi coincidenti"),
         ("OFF", "Disattivata", "Conserva i componenti originali senza ricostruire il volume"),
@@ -75,9 +82,17 @@ class Job:
         self.matrix = self.source.matrix_world.copy()
         settings = context.scene.quadrafit
         self.cfg = {key: getattr(settings, key) for key in QFSettings.__annotations__}
+        if self.cfg["method"] == "BIPED":
+            self.cfg.update(mirror="NONE",weights=False, curvature=0., paint=False, guides=False, bias=0.,
+                            sharp=False, rebuild="OFF")
         self.cfg["scale"] = [col.xyz.length for col in self.matrix.col[:3]]
         depsgraph = context.evaluated_depsgraph_get()
         evaluated = self.source.evaluated_get(depsgraph)
+        if self.cfg["method"] == "BIPED":
+            scale = self.cfg["scale"]
+            if self.matrix.determinant() <= 0 or max(scale) > 1.001*min(scale):
+                self.temp.cleanup()
+                raise ValueError("Per il rig applica la scala prima del calcolo · Ctrl+A → Scale")
         self.materials = [slot.material.original if slot.material else None
                           for slot in evaluated.material_slots]
         mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=depsgraph)
@@ -134,6 +149,8 @@ class Job:
                 other.select_set(False)
             obj.select_set(True)
             context.view_layer.objects.active = obj
+            if report.get("bones"):
+                rig.bind(context, obj, self.folder, report)
             if self.cfg["hide"]:
                 self.source.hide_set(True)
         except Exception:
@@ -194,8 +211,13 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                                 f"Punti rimossi {changes['loose']}")
                 if stats.get("intersections") or stats.get("folds"):
                     self.report({'WARNING'}, f"{source.name} · Controlla incroci e quad concavi nel risultato")
+                if stats.get("rings"):
+                    tests = json.loads(context.object["qf_pose_report"])
+                    failed = sum(bool(t["hits"] or t["concave"] or t["extreme"]) for t in tests)
+                    self.report({'WARNING'} if failed else {'INFO'}, f"Bipede FK · {failed} pose da verificare su {len(tests)}")
                 if stats["changed"]:
-                    self.report({'WARNING'}, f"{source.name} · Controlla fori e componenti")
+                    label = "Bipede a guscio unico" if stats.get("rings") else "Controlla fori e componenti"
+                    self.report({'WARNING'}, f"{source.name} · {label}")
                 if len(self.sources) == 1:
                     self.report({'INFO'}, f"{stats['method']} · {stats['faces']} quad · RMS {stats['rms']:.3%}")
             except Exception as exc:
@@ -281,6 +303,12 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 layout.label(text="Rosso = maggiore influenza")
             layout.operator("object.mode_set", text="Torna a Object Mode").mode = 'OBJECT'
             return
+        if obj and obj.type == 'ARMATURE' and context.mode == 'POSE':
+            layout.label(text="Ruota le ossa sull'asse X locale")
+            layout.label(text="Gomito 65° · Ginocchio 55°")
+            layout.label(text="Spalla 40° · Alt+R azzera")
+            layout.operator("object.mode_set", text="Torna a Object Mode").mode = "OBJECT"
+            return
         if not obj or obj.type != 'MESH' or context.mode != 'OBJECT':
             layout.label(text="Seleziona una mesh in Object Mode")
             return
@@ -299,12 +327,30 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         row.operator("object.qf_preset", text="Ottimale").mode = "OPTIMAL"
         row.operator("object.qf_preset", text="Character").mode = "CHARACTER"
         box.operator("object.qf_preset", text="Solidi geometrici").mode = "SOLID"
+        box.operator("object.qf_preset", text="Animazione · Bipede FK", icon='ARMATURE_DATA').mode = "BIPED"
         layout.prop(cfg, "target")
         layout.prop(cfg, "method")
-        layout.prop(cfg, "mirror")
+        if cfg.method != "BIPED":
+            layout.prop(cfg, "mirror")
         layout.prop(cfg, "repair")
-        layout.prop(cfg, "rebuild")
-        if cfg.rebuild != 'OFF':
+        if cfg.method == 'BIPED':
+            box = layout.box()
+            box.label(text="Posa A · Z su · fronte −Y", icon='INFO')
+            box.label(text="Guscio unico · mani a manopola")
+            box.label(text="Rig FK e nuovi pesi corporei")
+            box.label(text="Unisce vestiti e corpo", icon='ERROR')
+            box.label(text="Per animare nel render")
+            box.label(text="usa Alterna mesh nel render")
+            box.label(text="Budget a livelli · circa 9–57 mila")
+            box.prop(cfg, "thumb")
+            header, body = layout.panel("qf_landmarks", default_closed=True)
+            header.label(text="Riferimenti del volto")
+            if body:
+                for key in ("chin","eye_spacing","eye_height","lip_height"):
+                    body.prop(cfg, key)
+        else:
+            layout.prop(cfg, "rebuild")
+        if cfg.method != 'BIPED' and cfg.rebuild != 'OFF':
             if cfg.rebuild == 'VOLUME':
                 layout.label(text="Può unire parti e chiudere fori", icon='ERROR')
             layout.prop(cfg, "resolution")
@@ -313,6 +359,21 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         action = layout.row()
         action.scale_y = 1.6
         action.operator("object.quadrafit", icon='MOD_REMESH')
+        if obj.get("qf_rig"):
+            box = layout.box()
+            box.operator("object.qf_pose_check", icon='POSE_HLT')
+            box.operator("object.qf_pose", icon='ARMATURE_DATA')
+            box.operator("object.qf_rings", icon='EDGESEL')
+            box.label(text="Lunghezze rispetto al riposo")
+            box.label(text="Soglie di prova · 50% – 150%")
+            if obj.get("qf_pose_report"):
+                for row in json.loads(obj["qf_pose_report"]):
+                    issue = row["hits"] or row["concave"] or row["extreme"]
+                    box.label(text=f"{row['name']} · {row['minimum']:.0%}–{row['maximum']:.0%}",
+                              icon='ERROR' if issue else 'CHECKMARK')
+                    if issue:
+                        box.label(text=f"{row['hits']} incroci · {row['concave']} concavi")
+                        box.label(text=f"{row['extreme']} spigoli oltre soglia")
         header, body = layout.panel("quadrafit_draw", default_closed=False)
         header.label(text="Retopologia a mano libera")
         if body:
@@ -321,40 +382,42 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 body.prop(cfg, key)
             body.operator("view3d.qf_draw", icon='GREASEPENCIL')
             body.label(text="2+ tratti · Invio crea · Esc annulla")
-        header, body = layout.panel("quadrafit_tuning", default_closed=True)
-        header.label(text="Regolazioni rapide")
-        if body:
-            row = body.grid_flow(columns=2, even_columns=True, align=True)
-            for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
-                row.operator("object.qf_preset", text=name).mode = mode
-        for key in ("attempts", "sharp", "boundary", "strict"):
-            layout.prop(cfg, key)
-        layout.operator("object.qf_defects", icon='VIEWZOOM')
-        header, body = layout.panel("quadrafit_flow", default_closed=True)
-        header.label(text="Densità e flusso")
-        if body:
-            if cfg.mirror == "NONE":
-                body.prop(cfg, "bias_axis", expand=True)
-                body.prop(cfg, "bias", slider=True)
-                if cfg.bias:
-                    side = "+" if cfg.bias > 0 else "−"
-                    body.label(text=f"Più dettaglio sul lato {side}{cfg.bias_axis.upper()} locale")
-            body.prop(cfg, "curvature", slider=True)
-            body.prop(cfg, "paint")
-            row = body.row(align=True)
-            for name, group in (("Densità", fields.DENSITY), ("Flessione", fields.PROTECT)):
-                row.operator("object.qf_paint", text=name, icon='BRUSH_DATA').kind = group
-            body.prop(cfg, "gain")
-            body.prop(cfg, "guides")
-            body.operator("object.mode_set", text="Modifica guide", icon='EDITMODE_HLT').mode = 'EDIT'
-            body.prop(cfg, "pull", slider=True)
-            if not cfg.steps:
-                body.label(text="Rilassamento disattivato", icon='INFO')
+        if cfg.method != "BIPED":
+            header, body = layout.panel("quadrafit_tuning", default_closed=True)
+            header.label(text="Regolazioni rapide")
+            if body:
+                row = body.grid_flow(columns=2, even_columns=True, align=True)
+                for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
+                    row.operator("object.qf_preset", text=name).mode = mode
+            for key in ("attempts", "sharp", "boundary", "strict"):
+                layout.prop(cfg, key)
+            layout.operator("object.qf_defects", icon='VIEWZOOM')
+            header, body = layout.panel("quadrafit_flow", default_closed=True)
+            header.label(text="Densità e flusso")
+            if body:
+                if cfg.mirror == "NONE":
+                    body.prop(cfg, "bias_axis", expand=True)
+                    body.prop(cfg, "bias", slider=True)
+                    if cfg.bias:
+                        side = "+" if cfg.bias > 0 else "−"
+                        body.label(text=f"Più dettaglio sul lato {side}{cfg.bias_axis.upper()} locale")
+                body.prop(cfg, "curvature", slider=True)
+                body.prop(cfg, "paint")
+                row = body.row(align=True)
+                for name, group in (("Densità", fields.DENSITY), ("Flessione", fields.PROTECT)):
+                    row.operator("object.qf_paint", text=name, icon='BRUSH_DATA').kind = group
+                body.prop(cfg, "gain")
+                body.prop(cfg, "guides")
+                body.operator("object.mode_set", text="Modifica guide", icon='EDITMODE_HLT').mode = 'EDIT'
+                body.prop(cfg, "pull", slider=True)
+                if not cfg.steps:
+                    body.label(text="Rilassamento disattivato", icon='INFO')
         header, body = layout.panel("quadrafit_settings", default_closed=True)
         header.label(text="Rifinitura e output")
         if body:
             for key in ("steps", "seed", "materials", "uv", "weights", "hide", "wire"):
-                body.prop(cfg, key)
+                if cfg.method != "BIPED" or key in ("materials","uv","hide","wire"):
+                    body.prop(cfg, key)
         if obj.get("quadrafit_stats"):
             try:
                 report = json.loads(obj["quadrafit_stats"])
@@ -375,6 +438,8 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text=f"Vertici aggiunti   {changes['new_vertices']}")
                     box.label(text=f"Facce rimosse   {changes['removed_faces']}")
                     box.label(text=f"Punti sciolti rimossi   {changes['loose']}")
+                if "rings" in stats:
+                    box.label(text=f"{sum(stats['rings'].values())} anelli controllati")
                 if "intersections" in stats:
                     box.label(text=f"Incroci tra facce   {stats['intersections']}",
                               icon='ERROR' if stats['intersections'] else 'CHECKMARK')
@@ -382,8 +447,9 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text=f"Quad da verificare   {stats['folds']}", icon='ERROR')
                 box.operator("object.qf_inspect", icon='VERTEXSEL')
                 if stats.get("changed"):
-                    box.alert = True
-                    box.label(text="Topologia modificata", icon='ERROR')
+                    box.alert = not stats.get("rings")
+                    box.label(text="Guscio unico" if stats.get("rings") else "Topologia modificata",
+                              icon='INFO' if stats.get("rings") else 'ERROR')
                     for key, name in enumerate(("Componenti", "Eulero", "Contorni")):
                         box.label(text=f"{name}   {stats['original'][key]} → {stats['output'][key]}")
                 box.label(text=f"{stats['faces']:,} quad   ·   {stats['poles']} poli interni")
@@ -393,7 +459,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = drawing.classes + operators.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():

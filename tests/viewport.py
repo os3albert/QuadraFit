@@ -52,9 +52,27 @@ def flow():
     for _ in range(100):
         yield 0.2
         if win.view_layer.objects.active.get("quadrafit_stats"):
-            print("Viewport tests passed", flush=True)
-            return
-    raise AssertionError("Modal worker timeout")
+            break
+    else:
+        raise AssertionError("Modal worker timeout")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from doll import create_doll
+    with ctx.temp_override(window=win, area=area, region=region):
+        src = create_doll()
+        assert bpy.ops.object.qf_preset(mode='BIPED') == {'FINISHED'}
+        cfg.thumb = False
+        assert bpy.ops.object.quadrafit() == {'RUNNING_MODAL'}
+    for _ in range(300):
+        yield .2
+        if win.view_layer.objects.active and win.view_layer.objects.active.get("qf_pose_report"):
+            break
+    else:
+        raise AssertionError("Modal FK timeout")
+    with ctx.temp_override(window=win, area=area, region=region):
+        assert ctx.object["qf_source"] == src
+        assert bpy.ops.object.qf_pose() == {'FINISHED'}
+        assert ctx.mode == 'POSE'
+        print("Viewport tests passed", flush=True)
 
 
 steps = flow()

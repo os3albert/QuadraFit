@@ -1,12 +1,14 @@
-# QuadraFit 0.5 · Guida pratica
+# QuadraFit 0.6 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.5.0/downloads/0.5.0/quadrafit-0.5.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.6.0/downloads/0.6.0/quadrafit-0.6.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+
+Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 ## Prima retopologia
 
 1. Usa Blender 4.3 o successivo. In **Edit → Preferences → Get Extensions**, apri il menu in alto a destra, scegli **Install from Disk** e seleziona lo ZIP ancora compresso. Su Mac, se Safari ha estratto il file, riscaricalo disabilitando l'apertura automatica dei file sicuri. Dopo un aggiornamento riavvia Blender e verifica che QuadraFit sia attivo.
 2. Per un file GLB usa **File → Import → glTF 2.0**. In **Object Mode** seleziona la mesh, porta il mouse nella vista 3D e premi **N → QuadraFit**. Se hai selezionato un oggetto vuoto, scegli la mesh figlia nell'Outliner.
-3. Per un personaggio premi **Character**. Lascia **Motore → Automatico**, **Simmetria → Asimmetrica**, **Ripara mesh sulla copia** e **Ricostruzione → Automatica**. Modifica **Quad desiderati** dopo aver applicato il profilo.
+3. Per una scultura di personaggio senza generazione del rig premi **Character**. Lascia **Motore → Automatico**, **Simmetria → Asimmetrica**, **Ripara mesh sulla copia** e **Ricostruzione → Automatica**. Modifica **Quad desiderati** dopo aver applicato il profilo.
 4. Premi **Retopologia completa** una sola volta. Il calcolo usa un secondo processo locale di Blender. Segui la barra di stato. **Esc** interrompe il lavoro. La sorgente resta nella scena.
 5. Con il nuovo oggetto selezionato premi **Alterna reticolo e solido**. Osserva il profilo da più angoli, soprattutto mani, palpebre e contatti con gli abiti. Per rifare la prova seleziona di nuovo la sorgente nell'Outliner.
 6. Per impostazione iniziale il render usa la sorgente. **Alterna mesh nel render** cambia quale delle due mesh viene renderizzata. Controlla le icone della camera se hai creato più versioni. Per esportare solo la retopologia selezionala e usa **Selected Objects** nelle opzioni di esportazione.
@@ -22,6 +24,23 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 | **Solidi geometrici** | 4.000 quad | 3 tentativi, spigoli vivi, nessun rilassamento, volume disattivato | Spigoli netti, pannelli e fori da mantenere |
 
 I profili attivano materiali, contorni aperti, riparazione e controllo topologico. Il target è indicativo. Il numero di tentativi riguarda i motori che provano più varianti. **Regolazioni rapide** modifica solo alcuni parametri del profilo attivo.
+
+## Animare un personaggio con Bipede FK
+
+**Quando usarlo.** È pensato per un bipede stilizzato in posa A con braccia distanti dal busto, gambe e mani riconoscibili e dita lunghe unite. Usa una singola mesh a figura intera. Controlla gli assi locali dell'oggetto. Z punta in alto e il viso guarda verso −Y. Se necessario, orienta il personaggio e applica rotazione e scala su una copia con **Ctrl+A → Rotation & Scale**.
+
+1. Seleziona la scultura in **Object Mode**. Premi **N → QuadraFit → Animazione · Bipede FK**. Per un modello con mani a manopola prive di pollice, disattiva **Pollici separati**.
+2. Premi **Retopologia completa**. Il profilo imposta un budget di 14.500 quad. Il motore seleziona un livello discreto in funzione del target. Le diramazioni dei pollici cambiano il totale. Durante la creazione del rig Blender può fermarsi per alcuni secondi.
+3. Il pannello riporta otto prove. Un segno di spunta indica che per quella posa i controlli geometrici sono passati. Le percentuali misurano il minimo e il massimo delle lunghezze degli spigoli rispetto al riposo. Per esempio 60%–140% indica una compressione e un allungamento massimi del 40%. Gli avvisi segnalano incroci tra facce separate, quad concavi o spigoli fuori dall'intervallo 50–150%.
+4. Premi **Seleziona anelli anatomici** per controllare occhi, bocca, gomiti, polsi e ginocchia in Edit Mode. Premi **Tab** per tornare alla mesh. Se gli anelli del volto sono fuori centro, seleziona la sorgente e ritocca **Riferimenti del volto** prima di ricalcolare. Il mento usa la scala normalizzata da −1 ai piedi a +1 in cima alla testa. Zero attiva la stima. Altezza occhi e bocca usano il riferimento del volto prima dell'adattamento, con mento a 0,45 e sommità a 1.
+5. Con la nuova mesh selezionata usa **Alterna mesh nel render**. Poi premi **Entra in Pose Mode**. Seleziona l'osso `forearm.L`, premi **R X X 45 Invio** per fletterlo sull'asse locale. Per annullare la rotazione usa **Alt+R**. Per animare, inserisci un fotogramma chiave di rotazione con **I**, sposta la timeline, ruota l'osso e inserisci la seconda chiave.
+6. Dopo le modifiche a pesi o ossa, torna in Object Mode, seleziona il corpo e premi **Verifica deformazioni**. La prova lavora su copie temporanee. Controlla anche la sequenza che hai creato, inclusi i fotogrammi intermedi.
+
+**Cosa ottieni.** Lo scheletro FK controlla bacino, busto, testa, arti, mani, piedi e pollici opzionali. Otto shape key correttive, oltre a Basis, rispondono alla rotazione X locale positiva di avambracci, gambe e braccia. Per animare altri movimenti puoi aggiungere chiavi correttive o vincoli. Il risultato ha nuovi pesi e uno scheletro indipendente dal rig della sorgente.
+
+**Limiti.** Il motore ricostruisce un unico guscio che comprende vestiti e pelle. Occhi e labbra hanno anelli concentrici chiusi, senza bulbi separati, palpebre apribili o cavità orale. Le dita lunghe di ogni mano restano unite. Per recitazione facciale, prese articolate e vestiti simulati serve lavoro dedicato. Le pose T, gli arti sovrapposti, le proporzioni molto lontane da quelle umane e le mani appoggiate sul corpo possono produrre un errore oppure un adattamento impreciso. Per modelli generici usa **Character** e le patch manuali. Esamina le cuciture delle UV e fai un bake se necessario.
+
+[Leggi le fonti e il metodo di verifica delle deformazioni](ANIMAZIONE.md)
 
 ## Se compare “Mesh non manifold”
 

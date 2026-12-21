@@ -13,6 +13,7 @@ import cage
 import repair
 import reconstruct
 import flow
+import biped
 from time import perf_counter
 from fields import Surface
 import bmesh
@@ -74,7 +75,7 @@ def prepare(mesh, cfg):
         raise ValueError("Dimensioni non valide")
     bm.transform(Matrix.Scale(1 / diag, 4))
     # Preserve the input winding on disconnected UV charts for the fit.
-    fragmented = cfg["rebuild"] == "VOLUME" or (
+    fragmented = cfg["method"] == "BIPED" or cfg["rebuild"] == "VOLUME" or (
         cfg["rebuild"] == "AUTO" and cfg["repair"] and reconstruct.fragmented(bm))
     reference = None
     if fragmented:
@@ -87,7 +88,7 @@ def prepare(mesh, cfg):
             else "Attiva Ripara mesh sulla copia.")
     topology = signature(bm, hint)
     bm.faces.index_update()
-    if reference and (cfg["rebuild"] == "VOLUME" or topology[0] >= 64):
+    if reference and (cfg["method"] == "BIPED" or cfg["rebuild"] == "VOLUME" or topology[0] >= 64):
         tree, mats = reference
     else:
         reference = None
@@ -238,6 +239,32 @@ def solve(folder):
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
+    if cfg["method"] == "BIPED":
+        if cfg["mirror"] != "NONE":
+            raise ValueError("Il bipede usa i due lati indipendenti. Scegli Asimmetrica")
+        (folder / "progress").write_text("Costruzione degli anelli anatomici")
+        bm = bmesh.new()
+        try:
+            layout, bones, stats = biped.build(bm, source, tree, cfg)
+            signature_out = signature(bm)
+            if signature_out != (1, 2, 0) or stats["folds"] or stats["intersections"]:
+                raise ValueError(f"Bipede incompatibile · {stats['folds']} quad concavi, "
+                                 f"{stats['intersections']} incroci. Verifica posa, pollici e proporzioni")
+            stats.update(measure(bm, tree, samples, cfg["target"]))
+            if stats["rms"] > .018 or stats["peak"] > .12:
+                raise ValueError("Scostamento eccessivo dal bipede. Verifica posa A e proporzioni")
+            stats.update(method="Bipede FK", original=topology, output=signature_out,
+                         changed=signature_out != topology, budget=cfg["target"])
+            (folder / "progress").write_text("Distribuzione dei pesi del rig")
+            bones = biped.save_skin(folder, layout, bones, bm, inverse)
+            bm.to_mesh(source)
+            indices = [mats[tree.find_nearest(f.center)[2]] for f in source.polygons]
+            geometry.save(folder / "out.npz", source, np.array(indices,dtype=np.int32))
+            field.transfer(folder)
+            return dict(best=stats, history=[stats], repair=repairs, bones=bones,
+                        inverse=list(inverse.to_scale()), settings=cfg)
+        finally:
+            bm.free()
     proxy = None
     if rebuild:
         (folder / "progress").write_text("Ricostruzione delle superfici frammentate")
