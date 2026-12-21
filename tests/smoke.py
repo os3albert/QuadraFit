@@ -72,6 +72,15 @@ for v in out.data.vertices:
 tree.balance()
 assert max(tree.find((-v.co.x, v.co.y, v.co.z))[2] for v in out.data.vertices) < 0.001
 
+# Suzanne has disconnected eyes and open boundaries.
+bpy.ops.mesh.primitive_monkey_add()
+ctx.object.modifiers.new("detail", "SUBSURF").levels = 2
+cfg.method = "CAGE"
+cfg.mirror = "NONE"
+out = check(4000)
+assert json.loads(out["quadrafit_stats"])["best"]["method"] == "Gabbia"
+cfg.method = "AUTO"
+
 # Rejection must leave the scene untouched.
 mesh = bpy.data.meshes.new("Invalid")
 mesh.from_pydata([(0,0,0),(1,0,0),(0,1,0),(0,-1,0),(0,0,1)], [],

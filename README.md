@@ -1,67 +1,67 @@
-# QuadraFit
+# QuadraFit • Retopologia per Blender
 
-Estensione sperimentale per la retopologia automatica in Blender. Seleziona una mesh, indica quanti quad vuoi ottenere e confronta il reticolo generato con l'originale. Il calcolo avviene in locale tramite QuadriFlow, fornito da Blender.
+[Scarica il plugin](https://github.com/os3albert/QuadraFit/releases/latest/download/quadrafit-0.3.0.zip) · [Demo e versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**Versione 0.1.0** · Blender 4.3 o successivo con QuadriFlow · Testato su Blender 4.3.2 Linux in modalità background · GPL-3.0-or-later
+**0.3.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+
+Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
+
+![Scultura a sinistra, 576 quad disegnati al centro, risultato automatico da 910 quad a destra](organic.png)
+
+*La stessa forma in tre lavorazioni. A sinistra la superficie iniziale, al centro sette sezioni guidate unite da 576 quad, a destra il volume chiuso generato automaticamente con 910 quad.*
 
 ## Installazione
 
-1. Procurati `quadrafit-0.1.0.zip` oppure crealo con le istruzioni di compilazione sotto. Lo ZIP dei sorgenti del progetto ha una struttura diversa.
-2. In Blender apri **Edit → Preferences → Get Extensions**, apri il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP senza estrarlo e abilita l'estensione.
-3. Nella vista 3D seleziona una mesh in **Object Mode**, premi **N** e apri **QuadraFit**.
-4. Imposta il target e premi **Genera retopologia**. Esc interrompe il processo in background. L'originale resta nella scena. Puoi riattivarlo dall'Outliner.
+1. Scarica **quadrafit-0.3.0.zip** dalla sezione Assets della release. Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
+3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
-**Prima del rendering** controlla le icone della camera nell'Outliner. Nascondere l'originale nella vista lascia attivo il rendering di entrambi gli oggetti sovrapposti.
+## Modello intero
 
-## Impostazioni consigliate
+Premi **Retopologia completa**. Il valore iniziale è 4.000 quad. Il motore automatico valuta la geometria, prova diverse soluzioni e mostra la migliore secondo il punteggio descritto nella [guida tecnica](TESTS.md). Il numero di facce è indicativo.
 
-| Modello | Primo tentativo |
+- **Modelli composti da più oggetti**. Seleziona le parti e abilita **Tutte le mesh selezionate**. Ogni oggetto riceve lo stesso target individuale. Le parti restano separate. Esc interrompe il calcolo conservando i risultati già completati.
+- **Confronto**. Con il risultato attivo usa **Alterna reticolo e solido**. L'originale resta abilitato per il render secondo le sue impostazioni iniziali. Le nuove mesh sono escluse dal render finché non usi **Alterna mesh nel render**. Se crei più varianti, controlla anche le icone della camera nell'Outliner.
+- **Animazione**. Prova il profilo Animazione e dipingi le zone di flessione prima del calcolo. Usa **Seleziona poli interni** per controllare i vertici con valenza diversa da quattro. Prova le deformazioni con il rig prima di approvare la mesh.
+
+| Motore | Quando utilizzarlo |
 | --- | --- |
-| Scultura chiusa | 4.000 quad, 3 tentativi, 2 passi di rilassamento |
-| Oggetto meccanico | Preserva spigoli vivi, 0 o 1 passo di rilassamento |
-| Superficie aperta | Preserva contorni aperti e controllo topologico attivi |
-| Modello simmetrico | Scegli un asse locale e posiziona l'origine sul piano di simmetria |
+| Automatico | Prima prova su un modello intero. Confronta i candidati compatibili e usa Gabbia come recupero. |
+| Sezioni | Volumi organici allungati e chiusi, con un solo contorno trasversale. Crea anelli e due calotte a quad. Disattiva spigoli vivi e simmetria. |
+| Gabbia | Forme ramificate, superfici aperte, oggetti con più componenti. Può introdurre molti poli. |
+| QuadriFlow | Confronto tra più esecuzioni del risolutore integrato in Blender, con rifinitura e controllo topologico. |
 
-Per un'anteprima rapida usa un solo tentativo. Per forme molto dettagliate aumenta prima il target, poi il numero di tentativi. I bordi e gli spigoli sono preferenze del risolutore. Una soglia troppo bassa può eliminare dettagli o produrre un errore. Per mesh con più parti conviene separare e trattare individualmente le parti piccole.
+Sezioni e Gabbia funzionano indipendentemente da QuadriFlow. I profili Bozza, Organico, Meccanico e Animazione regolano tentativi, rilassamento, curvatura, spigoli, uso delle maschere e pesi. Il motore rimane quello scelto.
 
-## Come viene scelta la mesh
+## Disegno sulla scultura
 
-- La mesh valutata include i modificatori visibili e la posa corrente. L'estensione ne esporta le coordinate locali, le facce e gli indici dei materiali in una cartella temporanea. Un secondo processo Blender con preferenze di fabbrica ed esecuzione automatica disattivata riceve questi dati. La cartella viene rimossa a fine lavoro o con Esc.
-- Il motore compensa la scala degli assi, normalizza la diagonale, elimina elementi degeneri e ricalcola le normali. Rifiuta vertici e spigoli non manifold. Sono ammesse superfici con contorni aperti.
-- Ogni tentativo varia il seed e adatta il target in base allo scostamento precedente. Il motore riunisce i vertici coincidenti sul piano di simmetria. Per impostazione predefinita scarta le varianti con numero di componenti, caratteristica di Eulero o numero di contorni diversi. Disattivando **Controllo topologico** puoi accettarle con penalità e avviso. Il controllo aggregato non rileva tutti i cambiamenti locali.
-- Il rilassamento sposta i vertici nel piano tangente e li riproietta tramite un albero BVH. Rispetta i contorni e può bloccare gli spigoli. Le varianti prima e dopo questa fase competono fra loro.
-- Il punteggio da minimizzare somma errore relativo sul target, doppio difetto medio di forma dei quad (1 − 16 × area / perimetro²), frazione di poli interni, 60 × RMS e 5 × picco. I pesi sono euristici. Le distanze sono campionate in entrambe le direzioni su vertici e centri delle facce e divise per la diagonale della mesh di partenza. Il picco è il massimo osservato sui campioni.
-- Il risultato salva il confronto completo nella proprietà personalizzata `quadrafit_stats` in JSON. Le misure si riferiscono al momento della generazione.
+In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fila** e premi **Disegna sulla scultura**. Usa il tasto sinistro per tracciare almeno due linee in sequenza sulla superficie. Le linee arancioni vincolano le file della nuova mesh. Il reticolo azzurro mostra l'anteprima.
 
-## Prove
+| Tratto | Esempio |
+| --- | --- |
+| Fascia | Traccia due o più linee aperte lungo una guancia o una piega. |
+| Anelli | Disegna contorni chiusi, uno dentro l'altro, intorno a un occhio o alla bocca. Il tratto viene chiuso automaticamente. |
+| Sezioni | Trascina un segmento trasversale sul braccio, col punto medio sul braccio. Ripeti più avanti. Il piano di taglio segue il segmento e attraversa anche il lato nascosto. |
 
-Esempio di una sessione su Blender 4.3.2. I risultati possono variare con versione e piattaforma.
+**Invio** crea una patch separata. **Backspace** rimuove l'ultimo tratto, **Esc** annulla e il pulsante centrale ruota la vista tra i tratti. **File tra tratti** a zero stima la spaziatura. Per un gomito aggiungi tratti vicini sui due lati della piega. Se la superficie cambia rapidamente di direzione, aggiungi un tratto intermedio.
 
-| Mesh | Facce iniziali | Target | Quad ottenuti | RMS / diagonale |
-| --- | ---: | ---: | ---: | ---: |
-| Icosfera a scala non uniforme | 5.120 | 500 | 478 | 0,134% |
-| Toro con due materiali | 6.144 | 1.000 | 1.003 | 0,112% |
-| Griglia aperta | 2.500 | 1.000 | 1.024 | <0,001% |
-| Nodo a trifoglio | 30.720 | 1.600 | 1.547 | 0,140% |
+**Correggi tratti** apre le curve salvate in Edit Mode. Sposta i punti, conferma i tratti e scegli **Genera nuova patch**. La versione precedente viene nascosta e resta recuperabile. Se il reticolo si ripiega, le guide restano modificabili. Le patch ricevono UV a griglia e rimangono indipendenti. Unisci i bordi manualmente quando vuoi collegare più patch. Attivare il render di una singola patch esclude la scultura completa.
+
+## Densità, guide e attributi
+
+- **Densità** apre Weight Paint sul gruppo `QF_Density`. Dipingi di rosso per richiamare più vertici. **Flessione** usa `QF_Flex` per aumentare la densità e penalizzare i poli nelle aree che si piegano.
+- **Curvatura** aumenta l'influenza nei punti in cui le normali cambiano direzione. L'effetto dipende dalla risoluzione della sorgente.
+- **Modifica guide** apre Edit Mode. Seleziona spigoli, premi **Segna guida** e torna in Object Mode. Questi spigoli attraggono i vertici durante il rilassamento. Usa i tratti manuali per imporre file di quad. L'attrazione richiede almeno un passo di rilassamento.
+- **Rifinitura e output** permette di trasferire i materiali, la mappa UV attiva e i gruppi di vertici con i rispettivi pesi. Le UV e i pesi sono opzionali. Controlla cuciture, aree sottili e superfici vicine. Il nuovo oggetto fotografa la mesh valutata con i modificatori visibili e la posa corrente. Per trasferire pesi usa la posa di riposo. Il rig, le shape key e lo stack di modificatori restano sull'originale.
+
+![Nodo prima e dopo il remeshing](preview.png)
+
+*Nodo della demo. A sinistra 30.720 triangoli, a destra 1.547 quad. Il reticolo mostra gli spigoli reali.*
 
 ## Limiti
 
-La superficie originale rimane disponibile per il baking. Il trasferimento dei materiali usa la faccia sorgente più vicina e può spostare i confini. UV, texture coordinate personalizzate, pesi, rig, shape key e stack di modificatori non vengono ricreati. Su Suzanne suddivisa il controllo rigoroso ha scartato varianti con contorni alterati. Verifica visivamente dita, zone sottili, occhi e bocca. Il punteggio non garantisce assenza di autointersezioni, edge loop anatomici o un ottimo globale. Per animazione serve una revisione manuale. Le mesh dense richiedono memoria per entrambe le istanze di Blender.
+Gli anelli guidati seguono i tratti dell'artista. La modalità automatica non riconosce semanticamente muscoli, articolazioni o lineamenti. Esamina occhi, bocca, dita e contatti tra parti. La verifica topologica non esclude tutte le autointersezioni o i difetti locali. Correggi le mesh non manifold prima del calcolo. Per sculture molto grandi considera la memoria richiesta da un secondo processo Blender. L'anteprima manuale viene calcolata nella vista e può richiedere tempo.
 
-Il [manuale pubblico di Quad Remesher](https://exoside.com/quadremesher/quadremesher-doc/) ha fornito riferimenti funzionali per target, simmetria e spigoli. QuadraFit è un progetto indipendente basato sul [QuadriFlow di Blender](https://docs.blender.org/manual/en/latest/modeling/meshes/retopology.html). Non incorpora software di Exoside. Non implementa la densità dipinta e non è stato confrontato quantitativamente con il prodotto commerciale.
+QuadraFit è indipendente da Exoside. Il [manuale pubblico di Quad Remesher](https://exoside.com/quadremesher/quadremesher-doc/) è stato un riferimento per i controlli dell'interfaccia. Non sono stati eseguiti confronti diretti con il prodotto commerciale.
 
-## Compilazione e test
-
-Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`, oppure i comandi equivalenti seguenti.
-
-```sh
-mkdir -p dist
-blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.1.0.zip
-blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
-blender -b --factory-startup --python-exit-code 1 -P tests/demo.py
-```
-
-I test includono simmetria X, modificatore Subdivision, preservazione dell'originale, assegnazione dei materiali e rifiuto di una mesh non manifold. Il messaggio di errore per quest'ultima è previsto. Verifica la riga finale `QuadraFit tests passed`. La demo salva in `dist/QuadraFit-demo.blend` un nodo triangolato e la sua retopologia affiancati.
-
-Licenza in [quadrafit/LICENSE](quadrafit/LICENSE).
+[Licenza](quadrafit/LICENSE) · [Test, metriche e compilazione](TESTS.md)

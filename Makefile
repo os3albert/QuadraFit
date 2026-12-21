@@ -6,10 +6,13 @@ FLAGS = -b --factory-startup --python-exit-code 1
 build:
 	mkdir -p dist
 	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrafit-0.1.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.3.0.zip
 
 test:
 	$(BLENDER) $(FLAGS) -P tests/smoke.py
+	$(BLENDER) $(FLAGS) -P tests/advanced.py
+	$(BLENDER) $(FLAGS) -P tests/organic.py
 
 demo:
 	$(BLENDER) $(FLAGS) -P tests/demo.py
+	$(BLENDER) $(FLAGS) -P tests/organic.py -- --demo

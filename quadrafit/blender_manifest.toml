@@ -1,8 +1,8 @@
 schema_version = "1.0.0"
 id = "quadrafit"
-version = "0.1.0"
+version = "0.3.0"
 name = "QuadraFit"
-tagline = "Compare QuadriFlow meshes and fit quads to your original surface"
+tagline = "Draw surface loops or automatically retopologize a full mesh"
 maintainer = "QuadraFit contributors"
 type = "add-on"
 tags = ["Mesh", "Modeling"]

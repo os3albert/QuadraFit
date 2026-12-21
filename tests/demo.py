@@ -51,6 +51,7 @@ cfg.attempts = 3
 assert bpy.ops.object.quadrafit() == {'FINISHED'}
 out = ctx.object
 out.location.x = 3.4
+out.hide_render = False
 out.name = "02  QuadraFit"
 print(out["quadrafit_stats"])
 for obj, color in [(src,(0.57,0.65,0.72,1)),(out,(0.12,0.72,0.61,1))]:

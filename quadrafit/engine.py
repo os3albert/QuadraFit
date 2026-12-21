@@ -8,6 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import geometry
+import loft
+import cage
+from fields import Surface
 import bmesh
 import bpy
 import numpy as np
@@ -98,18 +101,61 @@ def stitch_mirror(bm, mirror):
         bm.normal_update()
 
 
-def relax(bm, tree, cfg):
+def adjust_cost(bm, field, stats):
+    """Match face area to inverse local density, repel poles from flex zones."""
+    if not field.active:
+        return
+    gain = field.cfg["gain"]
+    density = []
+    areas = []
+    pole_mass = flex_mass = 0.0
+    guide_errors = []
+    for v in bm.verts:
+        d, flex = field.sample(v.co)
+        areas.append(sum(f.calc_area() for f in v.link_faces) / len(v.link_faces))
+        density.append(1 + gain * max(d, flex))
+        if not v.is_boundary:
+            flex_mass += flex
+            if len(v.link_edges) != 4:
+                pole_mass += flex
+        if field.guide:
+            size = math.sqrt(areas[-1])
+            distance = (field.line(v.co) - v.co).length / max(size, 1e-10)
+            if distance < 0.48:
+                guide_errors.append(distance)
+    if field.controls is not None:
+        mass = np.array(areas) * np.array(density)
+        error = float(np.std(mass) / np.mean(mass))
+        stats.update(area_error=error, flex_poles=float(pole_mass))
+        stats["cost"] += 1.8 * error + 3 * pole_mass / max(1, flex_mass)
+    if field.guide:
+        error = sum(guide_errors) / len(guide_errors) if guide_errors else 0.48
+        stats.update(guide_error=error, guided=len(guide_errors))
+        stats["cost"] += field.cfg["pull"] * error
+
+
+def relax(bm, tree, cfg, field):
     """Jacobi tangential relaxation with bounded nearest-surface projection."""
     axis = "xyz".find(cfg["mirror"])
     movable = [v for v in bm.verts if not v.is_boundary and
                not (cfg["sharp"] and any(e.calc_face_angle(0) > 0.6 for e in v.link_edges))]
     for _ in range(cfg["steps"]):
+        if field.controls is not None:
+            weights = {v: 1 + cfg["gain"] * max(field.sample(v.co)) for v in bm.verts}
         moves = []
         for v in movable:
             offsets = [e.other_vert(v).co - v.co for e in v.link_edges]
             delta = sum(offsets, Vector()) / len(offsets)
+            if field.controls is not None:
+                factors = [weights[e.other_vert(v)] for e in v.link_edges]
+                delta = sum((d * w for d, w in zip(offsets, factors)), Vector()) / sum(factors)
             delta -= v.normal * delta.dot(v.normal)
             p = v.co + 0.35 * delta
+            if field.guide:
+                q = field.line(v.co)
+                radius = 0.48 * sum(d.length for d in offsets) / len(offsets)
+                if (q - v.co).length < radius:
+                    p = p.lerp(q, cfg["pull"] * 0.55)
             hit, normal, _, dist = tree.find_nearest(p)
             if hit is None or normal.dot(v.normal) < 0.35:
                 continue
@@ -147,6 +193,7 @@ def solve(folder):
     cfg = json.loads((folder / "config.json").read_text())
     source = geometry.load(folder / "in.npz")
     topology, tree, samples, mats, inverse = prepare(source, cfg)
+    field = Surface(folder, inverse, cfg)
     obj = bpy.data.objects.new("QuadraFit", source)
     bpy.context.scene.collection.objects.link(obj)
     bpy.ops.object.select_all(action='DESELECT')
@@ -155,22 +202,41 @@ def solve(folder):
     best = None
     history = []
     target = budget = cfg["target"]
-    for i in range(cfg["attempts"]):
-        (folder / "progress").write_text(f"QuadriFlow {i+1}/{cfg['attempts']}")
+    methods = []
+    can_loft = topology == (1, 2, 0) and cfg["mirror"] == "NONE" and not cfg["sharp"]
+    if cfg["method"] == "LOFT" and not can_loft:
+        raise ValueError("Sezioni richiede un volume chiuso senza fori. Disattiva simmetria e spigoli vivi")
+    if can_loft and cfg["method"] in {"AUTO", "LOFT"}:
+        methods += [("Sezioni", i) for i in range(cfg["attempts"] if cfg["method"] == "LOFT" else 1)]
+    if cfg["method"] in {"AUTO", "QUAD"}:
+        methods += [("QuadriFlow", i) for i in range(cfg["attempts"])]
+    if cfg["method"] in {"AUTO", "CAGE"}:
+        methods.append(("Gabbia", 0))
+    for index, (method, i) in enumerate(methods, 1):
+        if method == "Gabbia" and best and abs(best["faces"]/target - 1) < 0.25 and not best["changed"]:
+            continue
+        (folder / "progress").write_text(f"{method} {index}/{len(methods)}")
         trial = source.copy()
         obj.data = trial
         bpy.context.view_layer.update()
         bm = bmesh.new()
         seed = cfg["seed"] + i
         try:
-            status = bpy.ops.object.quadriflow_remesh(
-                mode='FACES', target_faces=budget, seed=seed,
-                use_mesh_symmetry=cfg["mirror"] != "NONE",
-                use_preserve_sharp=cfg["sharp"], use_preserve_boundary=cfg["boundary"])
-            if 'FINISHED' not in status:
-                raise ValueError("QuadriFlow non è riuscito a generare la mesh")
-            bm.from_mesh(obj.data)
-            stitch_mirror(bm, cfg["mirror"])
+            if method == "Gabbia":
+                cage.generate(obj, bm, target, tree, cfg)
+                bm.to_mesh(obj.data)
+            elif method == "Sezioni":
+                loft.generate(obj, bm, target, i)
+                bm.to_mesh(obj.data)
+            else:
+                status = bpy.ops.object.quadriflow_remesh(
+                    mode='FACES', target_faces=budget, seed=seed,
+                    use_mesh_symmetry=cfg["mirror"] != "NONE",
+                    use_preserve_sharp=cfg["sharp"], use_preserve_boundary=cfg["boundary"])
+                if 'FINISHED' not in status:
+                    raise ValueError("QuadriFlow non è riuscito a generare la mesh")
+                bm.from_mesh(obj.data)
+                stitch_mirror(bm, cfg["mirror"])
             result_signature = signature(bm)
             if cfg["mirror"] != "NONE":
                 bm.to_mesh(obj.data)
@@ -178,20 +244,25 @@ def solve(folder):
             if changed and cfg["strict"]:
                 raise ValueError(f"Topologia cambiata {topology} → {result_signature}. Prova più quad o disattiva il controllo topologico")
             def evaluate():
+                if method == "Sezioni":
+                    loft.validate(bm, tree)
                 stats = measure(bm, tree, samples, target)
-                stats.update(changed=changed, original=topology, output=result_signature)
+                adjust_cost(bm, field, stats)
+                if method == "Sezioni" and stats["peak"] > 0.045:
+                    raise ValueError("Scostamento eccessivo della ricostruzione a sezioni")
+                stats.update(method=method, changed=changed, original=topology, output=result_signature)
                 if changed:
                     stats["cost"] += 1 + sum(abs(a-b) for a, b in zip(topology, result_signature))
                 return stats
 
             raw = evaluate()
-            raw.update(seed=seed, budget=budget, relaxed=False)
+            raw.update(seed=seed, budget=budget if method == "QuadriFlow" else target, relaxed=False)
             history.append(raw)
             if cfg["steps"]:
-                relax(bm, tree, cfg)
+                relax(bm, tree, cfg, field)
                 try:
                     refined = evaluate()
-                    refined.update(seed=seed, budget=budget, relaxed=True)
+                    refined.update(seed=seed, budget=raw["budget"], relaxed=True)
                     history.append(refined)
                     if refined["cost"] < raw["cost"]:
                         raw = refined
@@ -203,10 +274,12 @@ def solve(folder):
                 indices = [mats[tree.find_nearest(f.center)[2]] for f in obj.data.polygons]
                 geometry.save(folder / "out.npz", obj.data, np.array(indices, dtype=np.int32))
             # Correct systematic undershoot/overshoot, limiting each adjustment.
-            budget = max(10, min(200000, round(budget * min(1.3, max(0.7, target/raw["faces"])))))
+            if method == "QuadriFlow":
+                budget = max(10, min(200000, round(budget * min(1.3, max(0.7, target/raw["faces"])))))
         except (RuntimeError, ValueError) as exc:
-            history.append(dict(error=str(exc), seed=seed))
-            budget = min(200000, round(1.1 * budget))
+            history.append(dict(error=str(exc), method=method, seed=seed))
+            if method == "QuadriFlow":
+                budget = min(200000, round(1.1 * budget))
         finally:
             bm.free()
             result = obj.data
@@ -214,7 +287,10 @@ def solve(folder):
             bpy.data.meshes.remove(result)
     if best is None:
         raise ValueError(history[-1]["error"])
-    return dict(best=best, history=history, inverse=list(inverse.to_scale()))
+    (folder / "progress").write_text("Trasferimento attributi")
+    field.transfer(folder)
+    return dict(best=best, history=history, inverse=list(inverse.to_scale()),
+                settings=cfg, controls=field.active)
 
 
 if __name__ == "__main__":

@@ -7,12 +7,35 @@ import traceback
 
 import bpy
 import numpy as np
-from bpy.props import BoolProperty, EnumProperty, IntProperty, PointerProperty
+from bpy.props import BoolProperty, FloatProperty, EnumProperty, IntProperty, PointerProperty
 from mathutils import Matrix, Vector
-from . import geometry
+from . import drawing, fields, geometry, operators
 
 
 class QFSettings(bpy.types.PropertyGroup):
+    batch: BoolProperty(name="Tutte le mesh selezionate", default=False,
+                        description="Elabora in sequenza le parti selezionate con lo stesso target per ogni oggetto")
+    method: EnumProperty(name="Motore", items=[
+        ("AUTO", "Automatico", "Confronta le sezioni organiche compatibili con le soluzioni QuadriFlow"),
+        ("LOFT", "Sezioni", "Anelli e due calotte a quad per un volume chiuso non ramificato"),
+        ("CAGE", "Gabbia", "Riduce e suddivide i poligoni su forme ramificate o con bordi aperti"),
+        ("QUAD", "QuadriFlow", "Confronta solo varianti di QuadriFlow")])
+    stroke_mode: EnumProperty(name="Tratti", items=[
+        ("STRIP", "Fascia", "Traccia linee aperte in sequenza"),
+        ("LOOP", "Anelli", "Disegna contorni chiusi, per esempio intorno a un occhio"),
+        ("SECTION", "Sezioni", "Taglia idealmente tutto il volume con segmenti trasversali")])
+    segments: IntProperty(name="Quad per fila", min=4, max=256, default=24)
+    rows: IntProperty(name="File tra tratti", min=0, max=128, default=0,
+                      description="Zero stima il numero in base alla distanza tra i tratti")
+    smoothing: IntProperty(name="Rilassa file libere", min=0, max=20, default=3)
+    paint: BoolProperty(name="Usa zone dipinte", default=True)
+    guides: BoolProperty(name="Usa spigoli guida", default=True)
+    curvature: FloatProperty(name="Curvatura", min=0, max=1, default=0,
+                             description="Aumenta la densità dove le normali cambiano direzione")
+    gain: FloatProperty(name="Intensità densità", min=0, max=5, default=2)
+    pull: FloatProperty(name="Attrazione guide", min=0, max=1, default=0.8)
+    weights: BoolProperty(name="Trasferisci gruppi e pesi", default=False)
+    uv: BoolProperty(name="Trasferisci UV attiva", default=False)
     target: IntProperty(name="Quad desiderati", default=4000, min=10, max=200000)
     attempts: IntProperty(name="Tentativi", default=3, min=1, max=8,
                           description="Confronta più seed e corregge il numero richiesto a ogni passaggio")
@@ -32,23 +55,25 @@ class QFSettings(bpy.types.PropertyGroup):
 
 
 class Job:
-    def __init__(self, context):
+    def __init__(self, context, source=None):
         self.temp = tempfile.TemporaryDirectory(prefix="quadrafit-")
         self.folder = Path(self.temp.name)
         self.process = None
-        self.source = context.object
+        self.source = source if source is not None else context.object
         self.matrix = self.source.matrix_world.copy()
         settings = context.scene.quadrafit
         self.cfg = {key: getattr(settings, key) for key in QFSettings.__annotations__}
         self.cfg["scale"] = [col.xyz.length for col in self.matrix.col[:3]]
-        evaluated = self.source.evaluated_get(context.evaluated_depsgraph_get())
+        depsgraph = context.evaluated_depsgraph_get()
+        evaluated = self.source.evaluated_get(depsgraph)
         self.materials = [slot.material.original if slot.material else None
                           for slot in evaluated.material_slots]
-        mesh = bpy.data.meshes.new_from_object(evaluated)
+        mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=depsgraph)
         try:
             if not mesh.polygons:
                 raise ValueError("Seleziona un oggetto con facce")
             geometry.save(self.folder / "in.npz", mesh)
+            fields.snapshot(mesh, self.source, self.cfg, self.folder)
         finally:
             bpy.data.meshes.remove(mesh)
         (self.folder / "config.json").write_text(json.dumps(self.cfg))
@@ -86,9 +111,12 @@ class Job:
             mesh.name = self.source.name + "_Quad"
             obj = bpy.data.objects.new(mesh.name, mesh)
             context.collection.objects.link(obj)
+            fields.restore(obj, self.folder, self.cfg)
             obj.matrix_world = self.matrix
             obj.show_wire = self.cfg["wire"]
             obj.show_all_edges = True
+            obj["qf_source"] = self.source
+            obj.hide_render = True
             obj["quadrafit_stats"] = json.dumps(report)
             for other in context.selected_objects:
                 other.select_set(False)
@@ -106,7 +134,7 @@ class Job:
 
 class OBJECT_OT_quadrafit(bpy.types.Operator):
     bl_idname = "object.quadrafit"
-    bl_label = "Genera retopologia"
+    bl_label = "Retopologia completa"
     bl_description = "Confronta le varianti e crea una nuova mesh. Esc per annullare"
     bl_options = {'UNDO', 'BLOCKING'}
     timer = None
@@ -117,47 +145,68 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
         return context.mode == "OBJECT" and context.object is not None and context.object.type == "MESH"
 
     def execute(self, context):
-        try:
-            self.job = Job(context)
-            self.job.start()
-            if bpy.app.background:
-                self.job.process.wait()
-                return self.complete(context)
+        self.sources = [context.object]
+        if context.scene.quadrafit.batch:
+            self.sources.extend(o for o in context.selected_objects if o != context.object and o.type == 'MESH')
+        self.outputs = []
+        self.errors = []
+        self.index = 0
+        self.faces = 0
+        if not bpy.app.background:
             self.timer = context.window_manager.event_timer_add(0.25, window=context.window)
             context.window_manager.modal_handler_add(self)
             context.window.cursor_modal_set('WAIT')
-            return {'RUNNING_MODAL'}
-        except Exception as exc:
-            self.cancel(context)
-            traceback.print_exc()
-            self.report({'ERROR'}, str(exc))
-            return {'CANCELLED'}
+        return self.advance(context)
+
+    def advance(self, context):
+        while self.index < len(self.sources):
+            source = self.sources[self.index]
+            try:
+                if not self.job:
+                    self.job = Job(context, source)
+                    self.job.start()
+                    if not bpy.app.background:
+                        return {'RUNNING_MODAL'}
+                    self.job.process.wait()
+                stats = self.job.finish(context)
+                self.outputs.append(context.view_layer.objects.active)
+                self.faces += stats["faces"]
+                if stats["changed"]:
+                    self.report({'WARNING'}, f"{source.name} · Controlla fori e componenti")
+                if len(self.sources) == 1:
+                    self.report({'INFO'}, f"{stats['method']} · {stats['faces']} quad · RMS {stats['rms']:.3%}")
+            except Exception as exc:
+                self.errors.append(f"{source.name} · {exc}")
+                traceback.print_exc()
+            if self.job:
+                self.job.close()
+                self.job = None
+            self.index += 1
+        return self.finish_batch(context)
 
     def modal(self, context, event):
         if event.type == 'ESC':
-            self.cancel(context)
-            return {'CANCELLED'}
+            return self.finish_batch(context)
         if event.type == 'TIMER':
             if self.job.process.poll() is not None:
-                return self.complete(context)
+                return self.advance(context)
             path = self.job.folder / "progress"
             progress = path.read_text() if path.exists() else "Analisi mesh"
-            context.workspace.status_text_set(f"QuadraFit   ·   {progress}   ·   Esc per annullare")
+            context.workspace.status_text_set(
+                f"QuadraFit {self.index+1}/{len(self.sources)}   ·   {progress}   ·   Esc interrompe")
         return {'RUNNING_MODAL'}
 
-    def complete(self, context):
-        try:
-            stats = self.job.finish(context)
-            if stats["changed"]:
-                self.report({'WARNING'}, "Topologia modificata. Controlla fori e componenti")
-            self.report({'INFO'}, f"{stats['faces']} quad · RMS {stats['rms']:.3%}")
-            return {'FINISHED'}
-        except Exception as exc:
-            traceback.print_exc()
-            self.report({'ERROR'}, str(exc))
+    def finish_batch(self, context):
+        self.cancel(context)
+        if self.errors:
+            self.report({'WARNING'} if self.outputs else {'ERROR'}, " | ".join(self.errors[:3]))
+        if not self.outputs:
             return {'CANCELLED'}
-        finally:
-            self.cancel(context)
+        for obj in self.outputs:
+            obj.select_set(True)
+        if len(self.sources) > 1:
+            self.report({'INFO'}, f"{len(self.outputs)}/{len(self.sources)} mesh · {self.faces} quad totali")
+        return {'FINISHED'}
 
     def cancel(self, context):
         if self.timer:
@@ -180,25 +229,79 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         layout = self.layout
         cfg = context.scene.quadrafit
         obj = context.object
+        if obj and obj.type == 'CURVE' and obj.get("qf_strokes"):
+            if context.mode == 'EDIT_CURVE':
+                layout.operator("object.mode_set", text="Conferma tratti").mode = 'OBJECT'
+            else:
+                for key in ("segments", "rows", "smoothing"):
+                    layout.prop(cfg, key)
+                layout.operator("object.qf_rebuild")
+            return
+        if obj and obj.type == 'MESH' and context.mode in {'EDIT_MESH', 'PAINT_WEIGHT'}:
+            if context.mode == 'EDIT_MESH':
+                layout.label(text="Seleziona spigoli per guidare il flusso")
+                layout.operator("mesh.qf_guide", text="Segna guida").clear = False
+                layout.operator("mesh.qf_guide", text="Rimuovi guida").clear = True
+            else:
+                layout.label(text="Rosso = maggiore influenza")
+            layout.operator("object.mode_set", text="Torna a Object Mode").mode = 'OBJECT'
+            return
         if not obj or obj.type != 'MESH' or context.mode != 'OBJECT':
             layout.label(text="Seleziona una mesh in Object Mode")
             return
         layout.label(text=f"{len(obj.data.polygons):,} facce di base", icon='MESH_DATA')
+        if obj.get("qf_source"):
+            box = layout.box()
+            box.operator("object.qf_compare")
+            box.operator("object.qf_render")
+            if obj.get("qf_guides"):
+                box.label(text=f"Scarto centri max {obj['qf_peak']:.3%}")
+                box.operator("object.qf_edit_strokes")
+                box.operator("object.qf_inspect")
+        layout.prop(cfg, "method")
+        if cfg.batch or len(context.selected_objects) > 1:
+            layout.prop(cfg, "batch")
+        action = layout.row()
+        action.scale_y = 1.6
+        action.operator("object.quadrafit", icon='MOD_REMESH')
+        header, body = layout.panel("quadrafit_draw", default_closed=False)
+        header.label(text="Retopologia a mano libera")
+        if body:
+            body.prop(cfg, "stroke_mode")
+            for key in ("segments", "rows", "smoothing"):
+                body.prop(cfg, key)
+            body.operator("view3d.qf_draw", icon='GREASEPENCIL')
+            body.label(text="2+ tratti · Invio crea · Esc annulla")
+        row = layout.grid_flow(columns=2, even_columns=True, align=True)
+        for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
+            row.operator("object.qf_preset", text=name).mode = mode
         for key in ("target", "attempts", "mirror", "sharp", "boundary", "strict"):
             layout.prop(cfg, key)
+        header, body = layout.panel("quadrafit_flow", default_closed=True)
+        header.label(text="Densità e flusso")
+        if body:
+            body.prop(cfg, "curvature", slider=True)
+            body.prop(cfg, "paint")
+            row = body.row(align=True)
+            for name, group in (("Densità", fields.DENSITY), ("Flessione", fields.PROTECT)):
+                row.operator("object.qf_paint", text=name, icon='BRUSH_DATA').kind = group
+            body.prop(cfg, "gain")
+            body.prop(cfg, "guides")
+            body.operator("object.mode_set", text="Modifica guide", icon='EDITMODE_HLT').mode = 'EDIT'
+            body.prop(cfg, "pull", slider=True)
+            if not cfg.steps:
+                body.label(text="Rilassamento disattivato", icon='INFO')
         header, body = layout.panel("quadrafit_settings", default_closed=True)
         header.label(text="Rifinitura e output")
         if body:
-            for key in ("steps", "seed", "materials", "hide", "wire"):
+            for key in ("steps", "seed", "materials", "uv", "weights", "hide", "wire"):
                 body.prop(cfg, key)
-        row = layout.row()
-        row.scale_y = 1.6
-        row.operator("object.quadrafit", icon='MOD_REMESH')
         if obj.get("quadrafit_stats"):
             try:
                 stats = json.loads(obj["quadrafit_stats"])["best"]
                 box = layout.box()
-                box.label(text="Risultato alla creazione")
+                box.label(text=stats.get("method", "Risultato alla creazione"))
+                box.operator("object.qf_inspect", icon='VERTEXSEL')
                 if stats.get("changed"):
                     box.alert = True
                     box.label(text="Topologia modificata", icon='ERROR')
@@ -211,7 +314,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = drawing.classes + operators.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():
