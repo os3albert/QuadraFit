@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "quadraclean"
+version = "1.0.0"
+name = "QuadraClean"
+tagline = "Clean viewport wires, reconnect split seams and relax density"
+maintainer = "QuadraFit contributors"
+type = "add-on"
+tags = ["Mesh", "Modeling"]
+blender_version_min = "4.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Save a cleaned GLB in a location chosen by the user"

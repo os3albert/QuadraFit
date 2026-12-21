@@ -16,6 +16,12 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
+## Togliere il reticolo e riunire superfici divise
+
+[Scarica QuadraClean 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/quadraclean-v1.0.0/downloads/quadraclean-1.0.0/quadraclean-1.0.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
+
+QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **Vista pulita**. Per correggere le divisioni della mesh crea una copia con **Salda e leviga** oppure usa **Salda e uniforma densità** per ridistribuire anche i punti. Puoi esportare la sola copia in GLB.
+
 ## Selezionare una zona e rifare i quad
 
 ![Schema del clic su una giacca e dell’aggiunta della manica](docs/zone.svg)

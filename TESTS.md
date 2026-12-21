@@ -105,3 +105,11 @@ Con la riparazione disabilitata il test di rifiuto della mesh non manifold produ
 Per simulare il disegno su una finestra separata esegui `blender --factory-startup --enable-event-simulate -P tests/viewport.py`. Il processo termina automaticamente. Controlla la riga `Viewport tests passed`. Il test disegna due tratti sul cubo, verifica 24 quad e avvia l'operatore automatico nella vista. Su Linux senza monitor si può usare Xvfb.
 
 La demo con il nodo si genera con `blender -b --factory-startup -P tests/demo.py`. La demo organica si ottiene con `blender -b --factory-startup -P tests/organic.py -- --demo`. Per renderizzare gli spigoli usa `blender -b dist/QuadraFit-organico.blend -P tests/preview.py`.
+
+## QuadraClean
+
+Esegui `blender -b --factory-startup --python-exit-code 1 -P tests/clean.py`. Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1. Il test copre una cucitura che termina su un bordo aperto, UV distinte, cambi di materiale, spigoli netti, contatti puntuali, superfici ravvicinate, pieghe, sovrapposizioni ambigue e una griglia irregolare a scala non uniforme. Controlla anche il ritorno alla sorgente, l’esportazione del solo risultato e il ripristino della selezione.
+
+La metrica di disuniformità è la media dei coefficienti di variazione delle lunghezze degli spigoli incidenti, sui vertici con almeno tre vicini. Il confronto avviene sulla mesh già saldata. La redistribuzione limita le variazioni di area proiettata rispetto ai triangoli iniziali e cerca punti vicini sulla superficie iniziale con una BVH. Se la metrica non migliora, mantiene le posizioni della copia saldata. Il controllo locale non esclude tutte le possibili autointersezioni.
+
+Per il controllo visivo attiva **Overlays → Wireframe** e verifica **Vista pulita → Ripristina vista**. Per distinguere geometria e visualizzazione, confronta anche le due versioni con il reticolo attivo alla stessa scala. La [guida a QuadraClean](QUADRACLEAN.md) descrive i limiti del passaggio GLB.

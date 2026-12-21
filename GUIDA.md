@@ -4,6 +4,8 @@
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
+Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere più regolare la spaziatura dei punti usa [QuadraClean, estensione separata](QUADRACLEAN.md).
+
 ## Prima retopologia
 
 1. Usa Blender 4.3 o successivo. In **Edit → Preferences → Get Extensions**, apri il menu in alto a destra, scegli **Install from Disk** e seleziona lo ZIP ancora compresso. Su Mac, se Safari ha estratto il file, riscaricalo disabilitando l'apertura automatica dei file sicuri. Dopo un aggiornamento riavvia Blender e verifica che QuadraFit sia attivo.
