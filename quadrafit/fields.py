@@ -43,7 +43,7 @@ def snapshot(mesh, obj, cfg, folder):
     if weights:
         arrays["weights"] = np.asarray(weights, dtype=np.float64)
         cfg["groups"] = names
-    if arrays or cfg["curvature"]:
+    if arrays or cfg["curvature"] or (cfg["mirror"] == "NONE" and cfg["bias"]):
         mesh.calc_loop_triangles()
         tris = np.empty(len(mesh.loop_triangles)*3, dtype=np.int32)
         mesh.loop_triangles.foreach_get("loops", tris)
@@ -84,11 +84,26 @@ class Surface:
         with np.load(path) as data:
             self.tri_loops = data["triangles"]
             self.tris = loops[self.tri_loops]
+            if cfg["repair"]:
+                # Preserve loop and vertex indices of the unmodified attribute source.
+                a, b, c = self.points[self.tris].transpose(1, 0, 2)
+                valid = np.linalg.norm(np.cross(b-a, c-a), axis=1) > 2e-16
+                self.tri_loops = self.tri_loops[valid]
+                self.tris = self.tris[valid]
+                if not len(self.tris):
+                    raise ValueError("Nessuna superficie valida per trasferire gli attributi")
             self.uv = data.get("uv")
             self.weights = data.get("weights")
             self.controls = data.get("controls")
             if cfg["curvature"]:
                 self.add_curvature(cfg["curvature"])
+            if self.axis < 0 and cfg["bias"]:
+                if self.controls is None:
+                    self.controls = np.zeros((len(self.points), 2))
+                coord = self.points[:, "xyz".index(cfg["bias_axis"])]
+                width = max(1e-8, np.ptp(coord[self.tris])*0.15)
+                ramp = np.clip(np.sign(cfg["bias"])*coord / width, 0, 1)
+                self.controls[:, 0] = np.maximum(self.controls[:, 0], abs(cfg["bias"])*ramp)
             if "lines" in data:
                 self.make_guides(data["lines"])
         self.active = self.controls is not None or self.guide is not None

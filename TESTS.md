@@ -37,6 +37,12 @@ La prova sul volume organico usa lo stesso obiettivo iniziale. I budget effettiv
 
 Su una griglia da 900 quad, la zona dipinta contiene 97 vertici dopo il rilassamento contro 69 senza controlli. La prova con una cucitura fra due isole UV separate non ha prodotto quad che attraversino entrambe le isole. Sono test sintetici.
 
+## Regressioni della versione 0.4.0
+
+Il test di riparazione usa tre facce incidenti sullo stesso spigolo, superfici unite da un singolo vertice, una faccia duplicata con orientamento opposto, una faccia collineare e due coppie di cubi saldati su uno spigolo o un punto. Verifica gli indici e le coordinate dell'originale e la validità dei quad generati. Entrambe le coppie di cubi tornano a formare due componenti chiuse. La proprietà JSON `repair` registra le correzioni sulla copia di lavoro. La firma topologica usata come riferimento viene calcolata dopo la pulizia.
+
+Per la modalità asimmetrica si allunga una sola metà di un'icosfera. Gli estremi iniziali lungo X sono −1 e 1,6. Su Blender 5.3.1 la mesh risultante raggiunge circa −0,9998 e 1,5989. Il secondo test usa una griglia da 900 quad con X tra −1 e 1, 8 passi e intensità 3. Con densità laterale pari a 0, +1 e −1 i vertici con X superiore a 0,1 sono rispettivamente 434, 492 e 378. Il test richiede che il conteggio cambi nel verso previsto e non impone valori esatti.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -44,13 +50,14 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.3.0.zip
+blender -b --command extension validate dist/quadrafit-0.4.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
+blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 
-Il test di rifiuto della mesh non manifold produce intenzionalmente un messaggio di errore. Verifica le righe finali di successo e il codice di uscita. I test includono materiali, scala non uniforme, simmetria X, modificatori, maschere, guide, cancellazione del processo, pesi, UV, elaborazione multipla, patch, poli, modifica delle curve e orientamento.
+Con la riparazione disabilitata il test di rifiuto della mesh non manifold produce intenzionalmente un messaggio di errore. Verifica le righe finali di successo e il codice di uscita. I test includono materiali, scala non uniforme, simmetria X, modificatori, maschere, guide, cancellazione del processo, pesi, UV, elaborazione multipla, patch, poli, modifica delle curve e orientamento.
 
 Per simulare il disegno su una finestra separata esegui `blender --factory-startup --enable-event-simulate -P tests/viewport.py`. Il processo termina automaticamente. Controlla la riga `Viewport tests passed`. Il test disegna due tratti sul cubo, verifica 24 quad e avvia l'operatore automatico nella vista. Su Linux senza monitor si può usare Xvfb.
 

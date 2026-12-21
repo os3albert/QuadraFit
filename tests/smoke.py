@@ -82,6 +82,7 @@ assert json.loads(out["quadrafit_stats"])["best"]["method"] == "Gabbia"
 cfg.method = "AUTO"
 
 # Rejection must leave the scene untouched.
+cfg.repair = False
 mesh = bpy.data.meshes.new("Invalid")
 mesh.from_pydata([(0,0,0),(1,0,0),(0,1,0),(0,-1,0),(0,0,1)], [],
                  [(0,1,2),(1,0,3),(0,1,4)])

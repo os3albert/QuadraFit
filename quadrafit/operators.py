@@ -129,3 +129,39 @@ class OBJECT_OT_qf_render(bpy.types.Operator):
 
 
 classes += (OBJECT_OT_qf_compare, OBJECT_OT_qf_render)
+
+
+class OBJECT_OT_qf_defects(bpy.types.Operator):
+    bl_idname = "object.qf_defects"
+    bl_label = "Seleziona difetti"
+    bl_description = "Mostra sulla mesh di base i vertici problematici senza selezionare i contorni aperti regolari"
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.object
+        return obj is not None and obj.type == 'MESH' and obj.data.is_editable and context.mode == 'OBJECT'
+
+    def execute(self, context):
+        from .repair import problems
+        obj = context.object
+        for other in context.selected_objects:
+            if other != obj:
+                other.select_set(False)
+        obj.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_mode(type='VERT')
+        bpy.ops.mesh.select_all(action='DESELECT')
+        bm = bmesh.from_edit_mesh(obj.data)
+        edges, vertices = problems(bm)
+        selected = {v for v in vertices if not v.hide}
+        selected.update(v for e in edges for v in e.verts if not v.hide)
+        selected.update(v for f in bm.faces if f.calc_area() == 0 for v in f.verts if not v.hide)
+        for v in selected:
+            v.select_set(True)
+        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+        self.report({'INFO'}, f"Mesh di base · {len(selected)} vertici da verificare")
+        return {'FINISHED'}
+
+
+classes += (OBJECT_OT_qf_defects,)

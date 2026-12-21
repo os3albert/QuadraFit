@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import geometry
 import loft
 import cage
+import repair
 from fields import Surface
 import bmesh
 import bpy
@@ -18,12 +19,9 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 
-def signature(bm):
+def signature(bm, hint="Prova più quad o il motore Gabbia."):
     """Count components, Euler characteristic and boundary circuits."""
-    if not bm.faces or any(not v.is_manifold for v in bm.verts):
-        raise ValueError("Mesh non manifold. Controlla vertici e spigoli condivisi")
-    if any(not (e.is_contiguous or e.is_boundary) for e in bm.edges):
-        raise ValueError("Normali incoerenti o spigoli non manifold")
+    repair.check(bm, hint)
 
     def count(boundary):
         for v in bm.verts:
@@ -48,10 +46,19 @@ def signature(bm):
 
 
 def prepare(mesh, cfg):
+    before = len(mesh.polygons)
+    if cfg["repair"]:
+        # Blender validates duplicate faces (including opposite winding) in C.
+        mesh.validate()
+    validated = before - len(mesh.polygons)
     bm = bmesh.new()
     bm.from_mesh(mesh)
     if not bm.faces:
         raise ValueError("La mesh è priva di facce")
+    # Isolated points should have no influence on the working scale.
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
     # Keep the local origin fixed for QuadriFlow mirror planes.
     scale = Vector(cfg["scale"])
     if min(scale) <= 0:
@@ -63,11 +70,12 @@ def prepare(mesh, cfg):
     if not math.isfinite(diag) or diag <= 0:
         raise ValueError("Dimensioni non valide")
     bm.transform(Matrix.Scale(1 / diag, 4))
-    bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=1e-8)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.normal_update()
-    topology = signature(bm)
+    repairs = repair.clean(bm, cfg["repair"])
+    repairs["removed_faces"] += validated
+    repairs["loose"] = len(loose)
+    hint = ("Controlla la mesh con Seleziona difetti." if cfg["repair"]
+            else "Attiva Ripara mesh sulla copia.")
+    topology = signature(bm, hint)
     bm.faces.index_update()
     tree = BVHTree.FromBMesh(bm)
     mats = [f.material_index for f in bm.faces]
@@ -76,7 +84,8 @@ def prepare(mesh, cfg):
     bm.free()
     for axis in "xyz":
         setattr(mesh, "use_mirror_" + axis, axis == cfg["mirror"])
-    return topology, tree, samples, mats, Matrix.Diagonal(Vector(tuple(diag / s for s in scale))).to_4x4()
+    inverse = Matrix.Diagonal(Vector(tuple(diag / s for s in scale))).to_4x4()
+    return topology, tree, samples, mats, inverse, repairs
 
 
 def sample_points(bm):
@@ -139,6 +148,15 @@ def relax(bm, tree, cfg, field):
     axis = "xyz".find(cfg["mirror"])
     movable = [v for v in bm.verts if not v.is_boundary and
                not (cfg["sharp"] and any(e.calc_face_angle(0) > 0.6 for e in v.link_edges))]
+    bias = cfg["bias"] if axis < 0 else 0
+    if bias:
+        side = "xyz".index(cfg["bias_axis"])
+        # Fade the lateral drift smoothly to zero at either end of the
+        # model. Keep the constrained boundary and crease vertices fixed.
+        low = min(v.co[side] for v in bm.verts)
+        high = max(v.co[side] for v in bm.verts)
+        if low >= 0 or high <= 0:
+            bias = 0
     for _ in range(cfg["steps"]):
         if field.controls is not None:
             weights = {v: 1 + cfg["gain"] * max(field.sample(v.co)) for v in bm.verts}
@@ -149,8 +167,14 @@ def relax(bm, tree, cfg, field):
             if field.controls is not None:
                 factors = [weights[e.other_vert(v)] for e in v.link_edges]
                 delta = sum((d * w for d, w in zip(offsets, factors)), Vector()) / sum(factors)
+            limit = min(d.length for d in offsets)
+            delta *= 0.35
+            if bias:
+                t = v.co[side] / (high if v.co[side] > 0 else low)
+                shift = min(limit * 0.23, (high-low) * 0.11 / cfg["steps"])
+                delta[side] += shift * bias * (1 - t*t)**2
             delta -= v.normal * delta.dot(v.normal)
-            p = v.co + 0.35 * delta
+            p = v.co + delta
             if field.guide:
                 q = field.line(v.co)
                 radius = 0.48 * sum(d.length for d in offsets) / len(offsets)
@@ -161,7 +185,7 @@ def relax(bm, tree, cfg, field):
                 continue
             if axis >= 0 and abs(v.co[axis]) < 1e-6:
                 hit[axis] = 0
-            if (hit - v.co).length < 0.4 * min(d.length for d in offsets):
+            if (hit - v.co).length < 0.4 * limit:
                 moves.append((v, hit))
         for v, point in moves:
             v.co = point
@@ -192,7 +216,8 @@ def measure(bm, tree, samples, target):
 def solve(folder):
     cfg = json.loads((folder / "config.json").read_text())
     source = geometry.load(folder / "in.npz")
-    topology, tree, samples, mats, inverse = prepare(source, cfg)
+    (folder / "progress").write_text("Verifica e pulizia mesh")
+    topology, tree, samples, mats, inverse, repairs = prepare(source, cfg)
     field = Surface(folder, inverse, cfg)
     obj = bpy.data.objects.new("QuadraFit", source)
     bpy.context.scene.collection.objects.link(obj)
@@ -289,7 +314,7 @@ def solve(folder):
         raise ValueError(history[-1]["error"])
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
-    return dict(best=best, history=history, inverse=list(inverse.to_scale()),
+    return dict(best=best, history=history, repair=repairs, inverse=list(inverse.to_scale()),
                 settings=cfg, controls=field.active)
 
 

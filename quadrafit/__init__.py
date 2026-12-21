@@ -42,8 +42,13 @@ class QFSettings(bpy.types.PropertyGroup):
     steps: IntProperty(name="Rilassamento", default=2, min=0, max=10,
                        description="Iterazioni di rilassamento tangenziale e riproiezione sulla superficie")
     seed: IntProperty(name="Seed iniziale", default=0, min=0, max=100000)
+    repair: BoolProperty(name="Ripara mesh sulla copia", default=True,
+                         description="Separa spigoli con più di due facce e vertici condivisi tra superfici scollegate")
+    bias_axis: EnumProperty(name="Asse locale", items=[(a, a.upper(), "") for a in "xyz"])
+    bias: FloatProperty(name="Densità laterale", min=-1, max=1, default=0,
+                        description="Valori negativi favoriscono il lato negativo, positivi quello positivo rispetto all'origine")
     mirror: EnumProperty(name="Simmetria", default="NONE",
-                         items=[("NONE", "No", "Nessuna simmetria")] +
+                         items=[("NONE", "Asimmetrica", "Segui entrambi i lati in modo indipendente, senza specchiare forma, maschere o guide")] +
                          [(a, a.upper(), "Piano locale attraverso l'origine") for a in "xyz"])
     strict: BoolProperty(name="Controllo topologico", default=True,
                          description="Scarta i risultati con variazioni di componenti, caratteristica di Eulero o contorni")
@@ -129,7 +134,7 @@ class Job:
                 bpy.data.objects.remove(obj, do_unlink=True)
             bpy.data.meshes.remove(mesh)
             raise
-        return report["best"]
+        return report["best"], report["repair"]
 
 
 class OBJECT_OT_quadrafit(bpy.types.Operator):
@@ -168,9 +173,15 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                     if not bpy.app.background:
                         return {'RUNNING_MODAL'}
                     self.job.process.wait()
-                stats = self.job.finish(context)
+                stats, changes = self.job.finish(context)
                 self.outputs.append(context.view_layer.objects.active)
                 self.faces += stats["faces"]
+                if any(changes.values()):
+                    self.report({'WARNING'}, f"{source.name} · Copia riparata · "
+                                f"Spigoli separati {changes['split_edges']} · "
+                                f"Vertici aggiunti {changes['new_vertices']} · "
+                                f"Facce rimosse {changes['removed_faces']} · "
+                                f"Punti rimossi {changes['loose']}")
                 if stats["changed"]:
                     self.report({'WARNING'}, f"{source.name} · Controlla fori e componenti")
                 if len(self.sources) == 1:
@@ -259,6 +270,8 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 box.operator("object.qf_edit_strokes")
                 box.operator("object.qf_inspect")
         layout.prop(cfg, "method")
+        layout.prop(cfg, "mirror")
+        layout.prop(cfg, "repair")
         if cfg.batch or len(context.selected_objects) > 1:
             layout.prop(cfg, "batch")
         action = layout.row()
@@ -275,11 +288,18 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         row = layout.grid_flow(columns=2, even_columns=True, align=True)
         for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
             row.operator("object.qf_preset", text=name).mode = mode
-        for key in ("target", "attempts", "mirror", "sharp", "boundary", "strict"):
+        for key in ("target", "attempts", "sharp", "boundary", "strict"):
             layout.prop(cfg, key)
+        layout.operator("object.qf_defects", icon='VIEWZOOM')
         header, body = layout.panel("quadrafit_flow", default_closed=True)
         header.label(text="Densità e flusso")
         if body:
+            if cfg.mirror == "NONE":
+                body.prop(cfg, "bias_axis", expand=True)
+                body.prop(cfg, "bias", slider=True)
+                if cfg.bias:
+                    side = "+" if cfg.bias > 0 else "−"
+                    body.label(text=f"Più dettaglio sul lato {side}{cfg.bias_axis.upper()} locale")
             body.prop(cfg, "curvature", slider=True)
             body.prop(cfg, "paint")
             row = body.row(align=True)
@@ -298,9 +318,17 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 body.prop(cfg, key)
         if obj.get("quadrafit_stats"):
             try:
-                stats = json.loads(obj["quadrafit_stats"])["best"]
+                report = json.loads(obj["quadrafit_stats"])
+                stats = report["best"]
                 box = layout.box()
                 box.label(text=stats.get("method", "Risultato alla creazione"))
+                changes = report.get("repair", {})
+                if any(changes.values()):
+                    box.label(text="Copia riparata", icon='INFO')
+                    box.label(text=f"Spigoli separati   {changes['split_edges']}")
+                    box.label(text=f"Vertici aggiunti   {changes['new_vertices']}")
+                    box.label(text=f"Facce rimosse   {changes['removed_faces']}")
+                    box.label(text=f"Punti sciolti rimossi   {changes['loose']}")
                 box.operator("object.qf_inspect", icon='VERTEXSEL')
                 if stats.get("changed"):
                     box.alert = True

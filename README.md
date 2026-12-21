@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/main/downloads/0.3.0/quadrafit-0.3.0.zip) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/main/downloads/0.4.0/quadrafit-0.4.0.zip) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.3.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+**0.4.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,9 +12,19 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.3.0.zip** dal [pacchetto della versione 0.3.0](downloads/0.3.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.4.0.zip** dal [pacchetto della versione 0.4.0](downloads/0.4.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
+
+## Riparazione e asimmetria
+
+**Ripara mesh sulla copia** è attivo per impostazione predefinita. Con **Retopologia completa** il plugin ripulisce la copia di lavoro, separa gli spigoli con più di due facce e divide le superfici che condividono solo un vertice. Elimina anche le facce duplicate con gli stessi vertici e quelle di area nulla. L'originale resta intatto e i contorni aperti regolari restano ammessi. Il pannello del risultato indica le correzioni eseguite.
+
+La separazione può creare parti indipendenti o nuovi bordi. Il controllo topologico confronta il risultato con la copia riparata. Per individuare i vertici problematici dell'originale seleziona la sorgente e premi **Seleziona difetti**. Il comando entra in Edit Mode sulla mesh di base. Se il problema compare solo dopo i modificatori, la selezione può essere vuota. Se il motore Sezioni non accetta le parti separate, passa ad Automatico.
+
+**Simmetria → Asimmetrica** è l'impostazione iniziale, corrispondente al precedente valore *No*. Segue entrambi i lati della mesh valutata e lascia indipendenti guide e zone dipinte. Un modificatore Mirror già attivo sulla sorgente continua a far parte della geometria valutata.
+
+Per concentrare più vertici su un lato, apri **Densità e flusso**, scegli l'asse locale X, Y o Z e regola **Densità laterale**. Un valore positivo favorisce il lato positivo rispetto all'origine dell'oggetto. Un valore negativo favorisce quello opposto. Zero lascia libera la distribuzione. Per vedere l'effetto prova 6–8 passi di rilassamento su un modello che attraversa il piano scelto. L'influenza è una preferenza del motore e viene ignorata in simmetria X, Y o Z. Se ti serve dettaglio solo in una piccola zona, usa la densità dipinta.
 
 ## Modello intero
 
@@ -60,7 +70,7 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 
 ## Limiti
 
-Gli anelli guidati seguono i tratti dell'artista. La modalità automatica non riconosce semanticamente muscoli, articolazioni o lineamenti. Esamina occhi, bocca, dita e contatti tra parti. La verifica topologica non esclude tutte le autointersezioni o i difetti locali. Correggi le mesh non manifold prima del calcolo. Per sculture molto grandi considera la memoria richiesta da un secondo processo Blender. L'anteprima manuale viene calcolata nella vista e può richiedere tempo.
+Gli anelli guidati seguono i tratti dell'artista. La modalità automatica non riconosce semanticamente muscoli, articolazioni o lineamenti. Esamina occhi, bocca, dita e contatti tra parti. La verifica topologica non esclude tutte le autointersezioni o i difetti locali. La riparazione elimina i difetti locali più comuni. Non effettua un’unione booleana tra volumi e non chiude i fori. Per sculture molto grandi considera la memoria richiesta da un secondo processo Blender. L'anteprima manuale viene calcolata nella vista e può richiedere tempo.
 
 QuadraFit è indipendente da Exoside. Il [manuale pubblico di Quad Remesher](https://exoside.com/quadremesher/quadremesher-doc/) è stato un riferimento per i controlli dell'interfaccia. Non sono stati eseguiti confronti diretti con il prodotto commerciale.
 
