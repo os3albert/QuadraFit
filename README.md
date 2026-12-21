@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/main/downloads/0.4.0/quadrafit-0.4.0.zip) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.5.0/downloads/0.5.0/quadrafit-0.5.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.4.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+**0.5.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,11 +12,19 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.4.0.zip** dal [pacchetto della versione 0.4.0](downloads/0.4.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.5.0.zip** dal [pacchetto della versione 0.5.0](downloads/0.5.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
+## Profili pronti
+
+Scegli **Ottimale** per una prima prova da 6.000 quad, **Character** per un personaggio da 16.000 quad con curvatura, UV e pesi, oppure **Solidi geometrici** per 4.000 quad con spigoli vivi e senza ricostruzione volumetrica. Regola il budget dopo aver scelto il profilo e premi **Retopologia completa**. La [guida pratica](GUIDA.md) descrive i comandi e il controllo del risultato.
+
 ## Riparazione e asimmetria
+
+La versione 0.5 ripulisce anche i risultati intermedi. I punti isolati lasciati da un motore potevano far comparire “Mesh non manifold” con migliaia di vertici e zero spigoli problematici. Il nuovo messaggio distingue punti isolati, vertici di superficie e spigoli.
+
+**Ricostruzione automatica** riconosce le importazioni molto frammentate con bordi coincidenti e usa un volume di lavoro. **Volume** forza il passaggio. Può chiudere fori e fondere parti vicine. Per abiti separati e superfici aperte intenzionali usa **Disattivata**. Se compare “Volume ricostruito”, il controllo topologico usa il volume come riferimento e il pannello mostra anche la variazione di componenti rispetto alla copia di partenza.
 
 **Ripara mesh sulla copia** è attivo per impostazione predefinita. Con **Retopologia completa** il plugin ripulisce la copia di lavoro, separa gli spigoli con più di due facce e divide le superfici che condividono solo un vertice. Elimina anche le facce duplicate con gli stessi vertici e quelle di area nulla. L'originale resta intatto e i contorni aperti regolari restano ammessi. Il pannello del risultato indica le correzioni eseguite.
 
@@ -37,11 +45,12 @@ Premi **Retopologia completa**. Il valore iniziale è 4.000 quad. Il motore auto
 | Motore | Quando utilizzarlo |
 | --- | --- |
 | Automatico | Prima prova su un modello intero. Confronta i candidati compatibili e usa Gabbia come recupero. |
+| Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
 | Sezioni | Volumi organici allungati e chiusi, con un solo contorno trasversale. Crea anelli e due calotte a quad. Disattiva spigoli vivi e simmetria. |
 | Gabbia | Forme ramificate, superfici aperte, oggetti con più componenti. Può introdurre molti poli. |
 | QuadriFlow | Confronto tra più esecuzioni del risolutore integrato in Blender, con rifinitura e controllo topologico. |
 
-Sezioni e Gabbia funzionano indipendentemente da QuadriFlow. I profili Bozza, Organico, Meccanico e Animazione regolano tentativi, rilassamento, curvatura, spigoli, uso delle maschere e pesi. Il motore rimane quello scelto.
+Flusso organico, Sezioni e Gabbia funzionano indipendentemente da QuadriFlow. I profili Bozza, Organico, Meccanico e Animazione regolano tentativi, rilassamento, curvatura, spigoli, uso delle maschere e pesi. Il motore rimane quello scelto.
 
 ## Disegno sulla scultura
 
@@ -51,6 +60,7 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 | --- | --- |
 | Fascia | Traccia due o più linee aperte lungo una guancia o una piega. |
 | Anelli | Disegna contorni chiusi, uno dentro l'altro, intorno a un occhio o alla bocca. Il tratto viene chiuso automaticamente. |
+| Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
 | Sezioni | Trascina un segmento trasversale sul braccio, col punto medio sul braccio. Ripeti più avanti. Il piano di taglio segue il segmento e attraversa anche il lato nascosto. |
 
 **Invio** crea una patch separata. **Backspace** rimuove l'ultimo tratto, **Esc** annulla e il pulsante centrale ruota la vista tra i tratti. **File tra tratti** a zero stima la spaziatura. Per un gomito aggiungi tratti vicini sui due lati della piega. Se la superficie cambia rapidamente di direzione, aggiungi un tratto intermedio.
@@ -70,7 +80,7 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 
 ## Limiti
 
-Gli anelli guidati seguono i tratti dell'artista. La modalità automatica non riconosce semanticamente muscoli, articolazioni o lineamenti. Esamina occhi, bocca, dita e contatti tra parti. La verifica topologica non esclude tutte le autointersezioni o i difetti locali. La riparazione elimina i difetti locali più comuni. Non effettua un’unione booleana tra volumi e non chiude i fori. Per sculture molto grandi considera la memoria richiesta da un secondo processo Blender. L'anteprima manuale viene calcolata nella vista e può richiedere tempo.
+Gli anelli guidati seguono i tratti dell'artista. La modalità automatica non riconosce semanticamente muscoli, articolazioni o lineamenti. Esamina occhi, bocca, dita e contatti tra parti. La verifica topologica non esclude tutte le autointersezioni o i difetti locali. La riparazione locale lascia aperti i contorni regolari. La ricostruzione volumetrica può modificare fori, strati interni e piccoli dettagli. Per sculture molto grandi considera la memoria richiesta da un secondo processo Blender. L'anteprima manuale viene calcolata nella vista e può richiedere tempo.
 
 QuadraFit è indipendente da Exoside. Il [manuale pubblico di Quad Remesher](https://exoside.com/quadremesher/quadremesher-doc/) è stato un riferimento per i controlli dell'interfaccia. Non sono stati eseguiti confronti diretti con il prodotto commerciale.
 

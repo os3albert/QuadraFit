@@ -75,11 +75,31 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
     bl_idname = "object.qf_preset"
     bl_label = "Applica profilo"
     bl_options = {'UNDO'}
-    mode: EnumProperty(items=[("FAST", "Bozza", ""), ("ART", "Organico", ""),
+    mode: EnumProperty(items=[("OPTIMAL", "Ottimale", "Confronto automatico, 6000 quad"),
+                              ("CHARACTER", "Character", "16000 quad, curvature, UV e pesi"),
+                              ("SOLID", "Solidi geometrici", "4000 quad, spigoli e contorni"),
+                              ("FAST", "Bozza", ""), ("ART", "Organico", ""),
                               ("HARD", "Meccanico", ""), ("RIG", "Animazione", "")])
 
     def execute(self, context):
         cfg = context.scene.quadrafit
+        presets = {
+            "OPTIMAL": (6000, 2, 3, 0.0, False, False),
+            "CHARACTER": (16000, 2, 4, 0.35, False, True),
+            "SOLID": (4000, 3, 0, 0.0, True, False),
+        }
+        if self.mode in presets:
+            cfg.target, cfg.attempts, cfg.steps, cfg.curvature, cfg.sharp, cfg.weights = presets[self.mode]
+            cfg.method = 'AUTO'
+            cfg.mirror = 'NONE'
+            cfg.repair = cfg.boundary = cfg.strict = True
+            cfg.rebuild = 'OFF' if cfg.sharp else 'AUTO'
+            cfg.resolution = 0
+            cfg.paint = cfg.guides = cfg.materials = True
+            cfg.uv = self.mode == "CHARACTER"
+            cfg.bias, cfg.gain, cfg.pull, cfg.seed = 0, 2, 0.8, 0
+            self.report({'INFO'}, f"Profilo applicato · {cfg.target} quad per oggetto")
+            return {'FINISHED'}
         cfg.attempts, cfg.steps, cfg.sharp, cfg.curvature, cfg.weights = {
             'FAST': (1, 0, False, 0, False), 'ART': (3, 5, False, 0.5, False),
             'HARD': (3, 1, True, 0, False), 'RIG': (5, 6, False, 0.25, True),

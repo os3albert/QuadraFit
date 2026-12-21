@@ -11,6 +11,9 @@ import geometry
 import loft
 import cage
 import repair
+import reconstruct
+import flow
+from time import perf_counter
 from fields import Surface
 import bmesh
 import bpy
@@ -70,6 +73,13 @@ def prepare(mesh, cfg):
     if not math.isfinite(diag) or diag <= 0:
         raise ValueError("Dimensioni non valide")
     bm.transform(Matrix.Scale(1 / diag, 4))
+    # Preserve the input winding on disconnected UV charts for the fit.
+    fragmented = cfg["rebuild"] == "VOLUME" or (
+        cfg["rebuild"] == "AUTO" and cfg["repair"] and reconstruct.fragmented(bm))
+    reference = None
+    if fragmented:
+        bm.faces.index_update()
+        reference = (BVHTree.FromBMesh(bm), [f.material_index for f in bm.faces])
     repairs = repair.clean(bm, cfg["repair"])
     repairs["removed_faces"] += validated
     repairs["loose"] = len(loose)
@@ -77,15 +87,19 @@ def prepare(mesh, cfg):
             else "Attiva Ripara mesh sulla copia.")
     topology = signature(bm, hint)
     bm.faces.index_update()
-    tree = BVHTree.FromBMesh(bm)
-    mats = [f.material_index for f in bm.faces]
+    if reference and (cfg["rebuild"] == "VOLUME" or topology[0] >= 64):
+        tree, mats = reference
+    else:
+        reference = None
+        tree = BVHTree.FromBMesh(bm)
+        mats = [f.material_index for f in bm.faces]
     samples = sample_points(bm)
     bm.to_mesh(mesh)
     bm.free()
     for axis in "xyz":
         setattr(mesh, "use_mirror_" + axis, axis == cfg["mirror"])
     inverse = Matrix.Diagonal(Vector(tuple(diag / s for s in scale))).to_4x4()
-    return topology, tree, samples, mats, inverse, repairs
+    return topology, tree, samples, mats, inverse, repairs, bool(reference)
 
 
 def sample_points(bm):
@@ -217,13 +231,26 @@ def solve(folder):
     cfg = json.loads((folder / "config.json").read_text())
     source = geometry.load(folder / "in.npz")
     (folder / "progress").write_text("Verifica e pulizia mesh")
-    topology, tree, samples, mats, inverse, repairs = prepare(source, cfg)
+    topology, tree, samples, mats, inverse, repairs, rebuild = prepare(source, cfg)
     field = Surface(folder, inverse, cfg)
     obj = bpy.data.objects.new("QuadraFit", source)
     bpy.context.scene.collection.objects.link(obj)
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
+    proxy = None
+    if rebuild:
+        (folder / "progress").write_text("Ricostruzione delle superfici frammentate")
+        bpy.context.view_layer.update()
+        proxy = reconstruct.volume(obj, cfg["target"], topology, cfg["resolution"])
+        source = obj.data
+        base = bmesh.new()
+        try:
+            base.from_mesh(source)
+            topology = signature(base, "Cambia risoluzione del volume.")
+        finally:
+            base.free()
+        proxy["output"] = topology
     best = None
     history = []
     target = budget = cfg["target"]
@@ -233,26 +260,38 @@ def solve(folder):
         raise ValueError("Sezioni richiede un volume chiuso senza fori. Disattiva simmetria e spigoli vivi")
     if can_loft and cfg["method"] in {"AUTO", "LOFT"}:
         methods += [("Sezioni", i) for i in range(cfg["attempts"] if cfg["method"] == "LOFT" else 1)]
+    if cfg["method"] == "FLOW" or (cfg["method"] == "AUTO" and not cfg["sharp"] and
+                                      cfg["mirror"] == "NONE" and (rebuild or not can_loft or cfg["curvature"])):
+        methods.append(("Flusso organico", 0))
     if cfg["method"] in {"AUTO", "QUAD"}:
         methods += [("QuadriFlow", i) for i in range(cfg["attempts"])]
     if cfg["method"] in {"AUTO", "CAGE"}:
         methods.append(("Gabbia", 0))
     for index, (method, i) in enumerate(methods, 1):
+        # A rebuilt sculpt already has a fitted all-quad shell. Avoid full
+        # solver reruns if the requested density and shape checks are met.
+        if (proxy and best and best["method"] == "Flusso organico" and not best["changed"]
+                and abs(best["faces"]/target - 1) <= 0.12 and best["rms"] < 0.008
+                and best["shape"] < 0.20 and not best.get("folds") and not best.get("intersections")):
+            break
         if method == "Gabbia" and best and abs(best["faces"]/target - 1) < 0.25 and not best["changed"]:
             continue
         (folder / "progress").write_text(f"{method} {index}/{len(methods)}")
+        started = perf_counter()
         trial = source.copy()
         obj.data = trial
         bpy.context.view_layer.update()
         bm = bmesh.new()
         seed = cfg["seed"] + i
         try:
-            if method == "Gabbia":
+            if method == "Flusso organico":
+                if cfg["mirror"] != "NONE":
+                    raise ValueError("Scegli Asimmetrica per Flusso organico o usa Automatico")
+                flow.generate(obj, bm, target, tree, cfg)
+            elif method == "Gabbia":
                 cage.generate(obj, bm, target, tree, cfg)
-                bm.to_mesh(obj.data)
             elif method == "Sezioni":
                 loft.generate(obj, bm, target, i)
-                bm.to_mesh(obj.data)
             else:
                 status = bpy.ops.object.quadriflow_remesh(
                     mode='FACES', target_faces=budget, seed=seed,
@@ -260,11 +299,22 @@ def solve(folder):
                     use_preserve_sharp=cfg["sharp"], use_preserve_boundary=cfg["boundary"])
                 if 'FINISHED' not in status:
                     raise ValueError("QuadriFlow non è riuscito a generare la mesh")
+                if len(obj.data.polygons) == len(source.polygons) and len(obj.data.vertices) == len(source.vertices):
+                    coords = np.empty(3*len(source.vertices), dtype=np.float32)
+                    trial_coords = np.empty_like(coords)
+                    source.vertices.foreach_get("co", coords)
+                    obj.data.vertices.foreach_get("co", trial_coords)
+                    if np.array_equal(coords, trial_coords):
+                        raise ValueError("Il risolutore ha restituito la mesh invariata")
                 bm.from_mesh(obj.data)
                 stitch_mirror(bm, cfg["mirror"])
-            result_signature = signature(bm)
-            if cfg["mirror"] != "NONE":
-                bm.to_mesh(obj.data)
+            cleanup = repair.candidate(bm, cfg["repair"])
+            result_signature = signature(bm, "Risultato non valido dopo il calcolo.")
+            if method == "Flusso organico":
+                closed = result_signature[0] == 1 and not result_signature[2]
+                folds, crossings, initial = flow.refine_local(bm, closed)
+            # Score and serialize exactly the same mesh after any repair.
+            bm.to_mesh(obj.data)
             changed = result_signature != topology
             if changed and cfg["strict"]:
                 raise ValueError(f"Topologia cambiata {topology} → {result_signature}. Prova più quad o disattiva il controllo topologico")
@@ -272,10 +322,16 @@ def solve(folder):
                 if method == "Sezioni":
                     loft.validate(bm, tree)
                 stats = measure(bm, tree, samples, target)
+                if method == "Flusso organico":
+                    stats["folds"] = folds
+                    stats["intersections"] = crossings
+                    stats["initial_intersections"] = initial
+                    stats["cost"] += 0.02 * (folds + crossings)
                 adjust_cost(bm, field, stats)
                 if method == "Sezioni" and stats["peak"] > 0.045:
                     raise ValueError("Scostamento eccessivo della ricostruzione a sezioni")
-                stats.update(method=method, changed=changed, original=topology, output=result_signature)
+                stats.update(method=method, changed=changed, original=topology, output=result_signature,
+                             cleanup=cleanup, seconds=round(perf_counter()-started, 3))
                 if changed:
                     stats["cost"] += 1 + sum(abs(a-b) for a, b in zip(topology, result_signature))
                 return stats
@@ -286,6 +342,8 @@ def solve(folder):
             if cfg["steps"]:
                 relax(bm, tree, cfg, field)
                 try:
+                    if method == "Flusso organico":
+                        folds, crossings, initial = flow.refine_local(bm, closed)
                     refined = evaluate()
                     refined.update(seed=seed, budget=raw["budget"], relaxed=True)
                     history.append(refined)
@@ -295,9 +353,9 @@ def solve(folder):
                 except ValueError:
                     pass
             if best is None or raw["cost"] < best["cost"]:
-                best = raw
                 indices = [mats[tree.find_nearest(f.center)[2]] for f in obj.data.polygons]
                 geometry.save(folder / "out.npz", obj.data, np.array(indices, dtype=np.int32))
+                best = raw
             # Correct systematic undershoot/overshoot, limiting each adjustment.
             if method == "QuadriFlow":
                 budget = max(10, min(200000, round(budget * min(1.3, max(0.7, target/raw["faces"])))))
@@ -311,10 +369,11 @@ def solve(folder):
             obj.data = source
             bpy.data.meshes.remove(result)
     if best is None:
-        raise ValueError(history[-1]["error"])
+        failures = {h["method"]: h["error"] for h in history if "error" in h}
+        raise ValueError(" | ".join(f"{m} · {error}" for m, error in failures.items()))
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
-    return dict(best=best, history=history, repair=repairs, inverse=list(inverse.to_scale()),
+    return dict(best=best, history=history, repair=repairs, proxy=proxy, inverse=list(inverse.to_scale()),
                 settings=cfg, controls=field.active)
 
 

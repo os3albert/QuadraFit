@@ -43,6 +43,16 @@ Il test di riparazione usa tre facce incidenti sullo stesso spigolo, superfici u
 
 Per la modalità asimmetrica si allunga una sola metà di un'icosfera. Gli estremi iniziali lungo X sono −1 e 1,6. Su Blender 5.3.1 la mesh risultante raggiunge circa −0,9998 e 1,5989. Il secondo test usa una griglia da 900 quad con X tra −1 e 1, 8 passi e intensità 3. Con densità laterale pari a 0, +1 e −1 i vertici con X superiore a 0,1 sono rispettivamente 434, 492 e 378. Il test richiede che il conteggio cambi nel verso previsto e non impone valori esatti.
 
+## Regressioni della versione 0.5.0
+
+**Pulizia dei candidati**. Prima di calcolare la firma, con riparazione attiva vengono rimossi spigoli senza facce e vertici inutilizzati. Il test aggiunge 18.914 vertici isolati a un cubo, verifica il caso di zero spigoli problematici e richiede che rimangano gli otto vertici del cubo. Il rapporto distingue `repair` sulla sorgente da `best.cleanup` sul candidato.
+
+**Frammentazione**. Con riparazione e ricostruzione automatiche servono almeno 1.024 facce, 512 spigoli di bordo, il 90% dei bordi accoppiabili per coordinate esatte e almeno 64 componenti sulla copia pulita. Il volume usa il remeshing voxel di Blender con 200–320 celle sul lato maggiore in automatico. Vengono scartati i gusci residui fino a 16 vertici se rimane almeno una componente maggiore. La superficie iniziale resta il riferimento per le distanze e i materiali. La firma topologica di confronto passa al volume. Il rapporto `proxy` conserva le due firme. Il test esporta e reimporta un GLB sintetico di 1.280 triangoli separati, verifica il volume chiuso e controlla che la sorgente resti integra.
+
+**Flusso organico**. La semplificazione nativa precede un accoppiamento di triangoli pesato per angoli, proporzioni, normali e valenza. Cammini aumentanti di tre spigoli permettono di rimpiazzare una coppia con due. Ogni poligono produce quad attorno al centro. La griglia viene affinata per livelli con un adattamento locale ai quadrati e una proiezione limitata sulla sorgente. Il metodo usa Blender e NumPy senza invocare QuadriFlow. Un toro asimmetrico controlla l'esecuzione indipendente e la conservazione del foro.
+
+La verifica conta i quad con almeno un angolo non convesso nel piano locale e le coppie di facce intersecate senza vertici in comune, rilevate con BVH. Il costo aumenta di 0,02 per ciascun difetto. Solo su una componente chiusa si tenta di attenuare gli incroci con rilassamento locale, fino a otto passaggi. Due cubi sovrapposti verificano che le componenti distinte restino in posizione. In Automatico, su un volume ricostruito, il motore può terminare la ricerca se Flusso organico rispetta la firma, lo scarto dal target è al massimo del 12%, RMS è inferiore allo 0,8%, il difetto medio di forma è sotto 0,20 e i due conteggi sono nulli. Questi controlli non certificano la deformabilità del modello.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -50,10 +60,11 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.4.0.zip
+blender -b --command extension validate dist/quadrafit-0.5.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
+blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 

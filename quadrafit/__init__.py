@@ -16,10 +16,17 @@ class QFSettings(bpy.types.PropertyGroup):
     batch: BoolProperty(name="Tutte le mesh selezionate", default=False,
                         description="Elabora in sequenza le parti selezionate con lo stesso target per ogni oggetto")
     method: EnumProperty(name="Motore", items=[
-        ("AUTO", "Automatico", "Confronta le sezioni organiche compatibili con le soluzioni QuadriFlow"),
+        ("AUTO", "Automatico", "Valuta i motori compatibili con la forma e le impostazioni"),
         ("LOFT", "Sezioni", "Anelli e due calotte a quad per un volume chiuso non ramificato"),
         ("CAGE", "Gabbia", "Riduce e suddivide i poligoni su forme ramificate o con bordi aperti"),
-        ("QUAD", "QuadriFlow", "Confronta solo varianti di QuadriFlow")])
+        ("QUAD", "QuadriFlow", "Confronta solo varianti di QuadriFlow"),
+        ("FLOW", "Flusso organico", "Accoppia triangoli e adatta griglie di quad su più livelli")])
+    rebuild: EnumProperty(name="Ricostruzione", items=[
+        ("AUTO", "Automatica", "Usa un volume di lavoro per importazioni molto frammentate con bordi coincidenti"),
+        ("OFF", "Disattivata", "Conserva i componenti originali senza ricostruire il volume"),
+        ("VOLUME", "Volume", "Per sculture solide. Può chiudere fori e fondere parti vicine")])
+    resolution: IntProperty(name="Risoluzione volume", default=0, min=0, max=512,
+                            description="Voxels sul lato maggiore, zero per la stima automatica")
     stroke_mode: EnumProperty(name="Tratti", items=[
         ("STRIP", "Fascia", "Traccia linee aperte in sequenza"),
         ("LOOP", "Anelli", "Disegna contorni chiusi, per esempio intorno a un occhio"),
@@ -134,7 +141,7 @@ class Job:
                 bpy.data.objects.remove(obj, do_unlink=True)
             bpy.data.meshes.remove(mesh)
             raise
-        return report["best"], report["repair"]
+        return report["best"], report["repair"], report.get("proxy")
 
 
 class OBJECT_OT_quadrafit(bpy.types.Operator):
@@ -173,15 +180,20 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                     if not bpy.app.background:
                         return {'RUNNING_MODAL'}
                     self.job.process.wait()
-                stats, changes = self.job.finish(context)
+                stats, changes, proxy = self.job.finish(context)
                 self.outputs.append(context.view_layer.objects.active)
                 self.faces += stats["faces"]
+                if proxy:
+                    self.report({'WARNING'}, f"{source.name} · Volume ricostruito · "
+                                f"Componenti {proxy['input'][0]} → {proxy['output'][0]}. Controlla i dettagli sottili")
                 if any(changes.values()):
                     self.report({'WARNING'}, f"{source.name} · Copia riparata · "
                                 f"Spigoli separati {changes['split_edges']} · "
                                 f"Vertici aggiunti {changes['new_vertices']} · "
                                 f"Facce rimosse {changes['removed_faces']} · "
                                 f"Punti rimossi {changes['loose']}")
+                if stats.get("intersections") or stats.get("folds"):
+                    self.report({'WARNING'}, f"{source.name} · Controlla incroci e quad concavi nel risultato")
                 if stats["changed"]:
                     self.report({'WARNING'}, f"{source.name} · Controlla fori e componenti")
                 if len(self.sources) == 1:
@@ -240,6 +252,18 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         layout = self.layout
         cfg = context.scene.quadrafit
         obj = context.object
+        header, body = layout.panel("quadrafit_help", default_closed=True)
+        header.label(text="Guida rapida", icon='HELP')
+        if body:
+            for line in ("1. Seleziona una mesh.", "2. Scegli un profilo e il target.",
+                         "3. Premi Retopologia completa.", "Esc interrompe il calcolo.",
+                         "Per i GLB divisi in parti", "usa Ricostruzione automatica.",
+                         "Per superfici aperte intenzionali", "disattiva la ricostruzione.",
+                         "Per le patch disegna 2+ tratti.", "Invio crea, Backspace corregge.",
+                         "Il render mantiene la sorgente.", "Alterna mesh per cambiarla."):
+                body.label(text=line)
+            body.operator("wm.url_open", text="Guida completa online", icon='URL').url = (
+                "https://github.com/os3albert/QuadraFit/blob/main/GUIDA.md")
         if obj and obj.type == 'CURVE' and obj.get("qf_strokes"):
             if context.mode == 'EDIT_CURVE':
                 layout.operator("object.mode_set", text="Conferma tratti").mode = 'OBJECT'
@@ -269,9 +293,21 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 box.label(text=f"Scarto centri max {obj['qf_peak']:.3%}")
                 box.operator("object.qf_edit_strokes")
                 box.operator("object.qf_inspect")
+        box = layout.box()
+        box.label(text="Profili pronti")
+        row = box.row(align=True)
+        row.operator("object.qf_preset", text="Ottimale").mode = "OPTIMAL"
+        row.operator("object.qf_preset", text="Character").mode = "CHARACTER"
+        box.operator("object.qf_preset", text="Solidi geometrici").mode = "SOLID"
+        layout.prop(cfg, "target")
         layout.prop(cfg, "method")
         layout.prop(cfg, "mirror")
         layout.prop(cfg, "repair")
+        layout.prop(cfg, "rebuild")
+        if cfg.rebuild != 'OFF':
+            if cfg.rebuild == 'VOLUME':
+                layout.label(text="Può unire parti e chiudere fori", icon='ERROR')
+            layout.prop(cfg, "resolution")
         if cfg.batch or len(context.selected_objects) > 1:
             layout.prop(cfg, "batch")
         action = layout.row()
@@ -285,10 +321,13 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 body.prop(cfg, key)
             body.operator("view3d.qf_draw", icon='GREASEPENCIL')
             body.label(text="2+ tratti · Invio crea · Esc annulla")
-        row = layout.grid_flow(columns=2, even_columns=True, align=True)
-        for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
-            row.operator("object.qf_preset", text=name).mode = mode
-        for key in ("target", "attempts", "sharp", "boundary", "strict"):
+        header, body = layout.panel("quadrafit_tuning", default_closed=True)
+        header.label(text="Regolazioni rapide")
+        if body:
+            row = body.grid_flow(columns=2, even_columns=True, align=True)
+            for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
+                row.operator("object.qf_preset", text=name).mode = mode
+        for key in ("attempts", "sharp", "boundary", "strict"):
             layout.prop(cfg, key)
         layout.operator("object.qf_defects", icon='VIEWZOOM')
         header, body = layout.panel("quadrafit_flow", default_closed=True)
@@ -322,6 +361,13 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 stats = report["best"]
                 box = layout.box()
                 box.label(text=stats.get("method", "Risultato alla creazione"))
+                if report.get("proxy"):
+                    proxy = report["proxy"]
+                    box.label(text="Volume ricostruito", icon='INFO')
+                    box.label(text=f"Componenti {proxy['input'][0]} → {proxy['output'][0]}")
+                if any(stats.get("cleanup", {}).values()):
+                    box.label(text="Risultato riparato", icon='INFO')
+                    box.label(text=f"Punti isolati rimossi   {stats['cleanup']['loose']}")
                 changes = report.get("repair", {})
                 if any(changes.values()):
                     box.label(text="Copia riparata", icon='INFO')
@@ -329,6 +375,11 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text=f"Vertici aggiunti   {changes['new_vertices']}")
                     box.label(text=f"Facce rimosse   {changes['removed_faces']}")
                     box.label(text=f"Punti sciolti rimossi   {changes['loose']}")
+                if "intersections" in stats:
+                    box.label(text=f"Incroci tra facce   {stats['intersections']}",
+                              icon='ERROR' if stats['intersections'] else 'CHECKMARK')
+                if stats.get("folds"):
+                    box.label(text=f"Quad da verificare   {stats['folds']}", icon='ERROR')
                 box.operator("object.qf_inspect", icon='VERTEXSEL')
                 if stats.get("changed"):
                     box.alert = True
