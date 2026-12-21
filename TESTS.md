@@ -69,6 +69,18 @@ Il motore usa [TripoSR](https://github.com/VAST-AI-Research/TripoSR) di Tripo AI
 
 La proiezione su BVH attenua gli spostamenti per distanza dal bordo e li diffonde sul grafo dei vertici coincidenti. Riduce localmente i passi che rovescerebbero triangoli o renderebbero concavi gli angoli dei quad. Il controllo è locale e non esclude compenetrazioni distanti. La verifica del rig FK usa le stesse otto pose della versione 0.6.0.
 
+## QuadraZone 1.0 e QuadraFit 0.8
+
+Le prove complete in background sono state eseguite su Linux con Blender 4.3.2 e 5.3.1. Su Blender 5.2.2 LTS sono stati verificati gli ZIP installati, i test di base, le zone, i clic nella vista 3D e la simmetria. Il numero di quad può variare tra versioni del risolutore.
+
+QuadraZone costruisce il grafo duale delle facce visibili in coordinate scalate. Due facce sono vicine quando condividono uno spigolo con esattamente due incidenti. Le posizioni coincidenti vengono raggruppate su richiesta. Il campo usa la densità logaritmica degli angoli per area, quattro passi di diffusione e una scala tra il 10° e il 95° percentile con ampiezza minima log 2. La soglia, il salto tra facce e l'angolo diedro definiscono barriere. Il controllo delle interruzioni estende le barriere, calcola le componenti rimanenti e ridistribuisce i margini con una propagazione simultanea fino a 128 passi. Cuciture esplicite e materiali abilitati impediscono il passaggio. Una fascia troppo larga può restare fuori dalla selezione.
+
+Il comando combinato usa una copia statica. La saldatura di un GLB può creare spigoli con oltre due facce. In questa modalità la riparazione può chiudere piccoli contorni da 3 a 6 spigoli con perimetro fino all'1,5% della diagonale, solo se toccano gli spigoli difettosi. Controlla il conteggio dei microfori. Flusso organico prova fino a tre semplificazioni e regolarizza localmente gli orli. In presenza di pochi incroci tra quad prova piccoli spostamenti di separazione, tenendo il passaggio con meno difetti. Il confronto topologico usa la superficie già riparata. Bordi aperti e fori intenzionali richiedono un'ispezione visiva.
+
+La simmetria taglia il modello normalizzato sul piano locale, risolve la metà positiva e ricostruisce l'altra metà invertendo l'ordine dei vertici. I vertici centrali sono condivisi. Dopo il rilassamento le coppie si sincronizzano. La correzione degli angoli si conserva solo se riduce i quad concavi senza aumentare gli incroci. Il conteggio BVH esclude le facce con vertici in comune. Il test di una sfera verifica le coordinate, le facce speculari e la chiusura sia all'origine sia su una mesh traslata. Una zona asimmetrica sul lato negativo può andare persa.
+
+Il test `tests/zones.py` verifica barriera di densità, materiali, cuciture, duplicati UV, ritorno all'originale, smooth e simmetria. Su una griglia di 120 × 40 celle con spaziatura variabile, confronta lo spostamento medio a parità di budget. Per il test interattivo esegui `blender --factory-startup --enable-event-simulate -P tests/zone_viewport.py` in una sessione separata. Controlla la riga `QuadraZone viewport passed`. Simula annullamento, mappa, clic, aggiunta, sottrazione, conferma, estrazione, retopologia e ritorno alla sorgente.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -76,13 +88,15 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.7.0.zip
+blender -b --command extension validate dist/quadrafit-0.8.0.zip
+blender -b --command extension validate dist/quadrazone-1.0.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
 blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
 blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
+blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 

@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dual graph of mesh faces. NumPy only, including connected components."""
+
+import numpy as np
+
+
+def components(n, a, b):
+    # Hook larger roots to smaller roots and compress each forest in parallel.
+    labels = np.arange(n, dtype=np.int32)
+    while len(a):
+        u, v = labels[a], labels[b]
+        np.minimum.at(labels, np.maximum(u, v), np.minimum(u, v))
+        while True:
+            p = labels[labels]
+            if np.array_equal(labels, p):
+                break
+            labels = p
+        keep = labels[a] != labels[b]
+        a, b = a[keep], b[keep]
+    return labels
+
+
+def diffuse(values, a, b, steps):
+    degree = 1 + np.bincount(a, minlength=len(values)) + np.bincount(b, minlength=len(values))
+    for _ in range(steps):
+        values = (
+            values
+            + np.bincount(a, values[b], minlength=len(values))
+            + np.bincount(b, values[a], minlength=len(values))
+        ) / degree
+    return values
+
+
+def spread(mask, a, b):
+    grow = mask.copy()
+    grow[a[mask[b]]] = True
+    grow[b[mask[a]]] = True
+    return grow
+
+
+class Graph:
+    def __init__(self, xyz, loops, lengths, materials, blocked, weld=True):
+        self.n = len(lengths)
+        self.starts = starts = np.cumsum(lengths) - lengths
+        self.face = face = np.repeat(np.arange(self.n, dtype=np.int32), lengths)
+        if weld:
+            unique, idx = np.unique(xyz, axis=0, return_inverse=True)
+            self.vertex = idx.ravel()[loops].astype(np.int32)
+        else:
+            unique = xyz
+            self.vertex = loops
+        self.xyz = unique
+        v = self.vertex
+        end = np.roll(v, -1)
+        end[starts + lengths - 1] = v[starts]
+        keys = np.minimum(v, end).astype(np.int64) * len(xyz) + np.maximum(v, end)
+        order = keys.argsort()
+        k = keys[order]
+        paired = k[1:] == k[:-1]
+        valid = paired & ~np.r_[False, paired[:-1]] & ~np.r_[paired[1:], False]
+        i, j = order[:-1][valid], order[1:][valid]
+        take = (face[i] != face[j]) & ~blocked[i] & ~blocked[j]
+        i, j = i[take], j[take]
+        self.a = a = face[i]
+        self.b = b = face[j]
+        self.material = materials[a] != materials[b]
+        origin = unique[v[starts]][face]
+        normal = np.add.reduceat(np.cross(unique[v] - origin, unique[end] - origin), starts, axis=0)
+        area = np.linalg.norm(normal, axis=1)
+        self.area = area * 0.5
+        normal /= np.maximum(area[:, None], 1e-30)
+        self.angle = np.degrees(
+            np.arccos(np.clip(np.einsum("ij,ij->i", normal[a], normal[b]), -1, 1))
+        )
+        # Log density reduces the influence of isolated slivers on a uniform grid.
+        log = -np.log(np.maximum(area / lengths, 1e-30))
+        self.log = diffuse(log, a, b, 4)
+        lo, hi = np.percentile(self.log, [10, 95])
+        self.heat = np.clip((self.log - lo) / max(np.log(2), hi - lo), 0, 1)
+        self.contrast = abs(self.log[a] - self.log[b])
+
+    def partition(self, threshold=0.68, angle=25, gap=3, materials=True):
+        a, b = self.a, self.b
+        hard = (self.angle >= angle) if angle < 180 else np.zeros(len(a), bool)
+        if materials:
+            hard |= self.material
+        barrier = np.zeros(self.n, bool)
+        if threshold < 1:
+            barrier = self.heat >= threshold
+            edge = self.contrast > np.log(1.0 + 2.0 * threshold)
+            hard |= edge
+        # A narrow corridor between two ridges can leak into the next panel.
+        if gap:
+            barrier[a[hard]] = True
+            barrier[b[hard]] = True
+            for _ in range(gap - 1):
+                barrier = spread(barrier, a, b)
+        free = ~(barrier[a] | barrier[b] | hard)
+        labels = components(self.n, a[free], b[free])
+        counts = np.bincount(labels, minlength=self.n)
+        minima = max(3, min(256, self.n // 1500)) if gap else 1
+        core = ~barrier & (counts[labels] >= minima)
+        if not core.any():
+            core = ~barrier
+        # Assign the dense border to the nearest surviving region. Work on
+        # only unresolved links, excluding seams and material discontinuities.
+        if not core.any():
+            plain = (
+                ~hard & (self.heat[a] < threshold) & (self.heat[b] < threshold)
+                if threshold < 1
+                else ~hard
+            )
+            return components(self.n, a[plain], b[plain]), np.ones(self.n, bool)
+        if gap:
+            a, b = (a[~self.material], b[~self.material]) if materials else (a, b)
+            for _ in range(128):
+                keep = ~(core[a] & core[b])
+                a, b = a[keep], b[keep]
+                left = core[a] & ~core[b]
+                right = core[b] & ~core[a]
+                if not left.any() and not right.any():
+                    break
+                labels[b[left]] = labels[a[left]]
+                labels[a[right]] = labels[b[right]]
+                core[b[left]] = True
+                core[a[right]] = True
+        return labels, core
+
+    def region(self, seed, *params):
+        labels, core = self.partition(*params)
+        if not core[seed]:
+            raise ValueError("Clic sul bordo denso. Scegli una zona più liscia o alza la soglia")
+        return (labels == labels[seed]) & core

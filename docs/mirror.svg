@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="360" viewBox="0 0 1140 360">
+<defs>
+<g id="half">
+<path d="M0 5C90 5 106 64 86 143Q80 171 99 206L0 215Z" fill="currentColor" fill-opacity=".72"/>
+<g fill="none" stroke="#e6fcff" stroke-width="1.6">
+<path d="M0 5C90 5 106 64 86 143Q80 171 99 206L0 215M0 31Q56 28 81 39M0 65Q64 62 94 70M0 103Q66 103 93 106M0 143Q55 146 86 143M0 180Q50 180 87 178"/>
+<path d="M23 7Q28 56 24 110T25 213M46 13Q56 55 48 128T50 211M66 23Q83 56 70 133T74 208"/>
+</g></g>
+<g id="axis"><path stroke="#f8c46b" stroke-width="2" d="M0 -8V231"/><g fill="#f8c46b"><circle cy="5" r="4"/><circle cy="31" r="4"/><circle cy="65" r="4"/><circle cy="103" r="4"/><circle cy="143" r="4"/><circle cy="180" r="4"/><circle cy="215" r="4"/></g></g>
+</defs>
+<rect width="1140" height="360" rx="18" fill="#101a22"/>
+<g font-family="DejaVu Sans,sans-serif" font-size="19" fill="#dbe9ef" text-anchor="middle">
+<g transform="translate(190 42)"><use href="#half" color="#268eb7"/><use href="#half" transform="scale(-1.16 1)" color="#465c69"/><use href="#axis"/><text x="122" y="104" fill="#75deff">+X</text><text y="270">1 · Posiziona il piano</text></g>
+<g transform="translate(570 42)"><use href="#half" color="#268eb7"/><use href="#axis"/><text y="270">2 · Calcola la metà positiva</text></g>
+<g transform="translate(950 42)"><use href="#half" color="#268eb7"/><use href="#half" transform="scale(-1 1)" color="#259875"/><use href="#axis"/><text y="270">3 · Condividi il bordo centrale</text></g></g>
+<path fill="none" stroke="#84c2b9" stroke-width="3" d="M364 145H409L397 133M409 145L397 157M740 145H785L773 133M785 145L773 157"/></svg>

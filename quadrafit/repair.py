@@ -89,3 +89,32 @@ def candidate(bm, enabled):
     bm.verts.index_update()
     bm.faces.index_update()
     return report
+
+
+def close_split_pinholes(bm, defects):
+    """Only cap tiny loops incident to edges with more than two input faces."""
+    if not defects:
+        return 0
+    left = {e for e in bm.edges if e.is_boundary}
+    caps = []
+    while left:
+        stack = [left.pop()]
+        loop = []
+        while stack:
+            edge = stack.pop()
+            loop.append(edge)
+            for vertex in edge.verts:
+                for other in vertex.link_edges:
+                    if other in left:
+                        left.remove(other)
+                        stack.append(other)
+        if not 3 <= len(loop) <= 6 or sum(e.calc_length() for e in loop) > .015:
+            continue
+        if not any(tuple(v.co) in defects for e in loop for v in e.verts):
+            continue
+        caps.extend(bmesh.ops.holes_fill(bm, edges=loop, sides=6)["faces"])
+    if caps:
+        bmesh.ops.triangulate(bm, faces=caps)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.normal_update()
+    return len(caps)

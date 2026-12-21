@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[Scarica il plugin](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.7.0/downloads/0.7.0/quadrafit-0.7.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[QuadraZone 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrazone-1.0.0.zip) · [QuadraFit 0.8](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.7.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2 e 5.3.1 · GPL-3.0-or-later
+**0.8.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,9 +12,19 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.7.0.zip** dal [pacchetto della versione 0.7.0](downloads/0.7.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.8.0.zip** dal [pacchetto della versione 0.8.0](downloads/0.8.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
+
+## Selezionare una zona e rifare i quad
+
+![Schema del clic su una giacca e dell’aggiunta della manica](docs/zone.svg)
+
+Installa anche **QuadraZone** per isolare un capo con il mouse. In **N → QuadraZone** premi **Mappa densità** e clicca al centro di un pannello. Aggiungi con **Maiusc**, sottrai con **Ctrl**. Premi **Invio** per rifinire la selezione in Edit Mode. Con **Estrai e retopologizza** ottieni una copia della zona e un risultato separato a quad. La sorgente rimane nella scena. QuadraZone da solo consente la selezione e l’estrazione.
+
+In QuadraFit **Densità originale** influenza la distribuzione dei quad. **Simmetria X** risolve il lato positivo e condivide il bordo centrale con la metà riflessa. **Smooth geometrico** aggiunge una suddivisione reversibile sui risultati con pochi quad.
+
+[Guida grafica alla selezione](GUIDA.md#selezionare-abiti-e-superfici-con-quadrazone) · [Densità](GUIDA.md#distribuire-i-quad-in-base-alla-densità) · [Simmetria e smooth](GUIDA.md#simmetria-x-e-smooth)
 
 ## Ricostruzione locale da immagine
 

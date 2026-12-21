@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="465" viewBox="0 0 1140 465" role="img" aria-labelledby="title">
+<title id="title">QuadraZone. La mappa della densità distingue le cuciture. Seleziona un pannello e aggiungi la manica.</title>
+<defs>
+<linearGradient id="fabric" x2="0" y2="1"><stop stop-color="#637683"/><stop offset="1" stop-color="#475662"/></linearGradient>
+<path id="torso" d="M92 48 Q109 32 132 27 Q169 57 206 27 Q231 33 246 48 Q225 86 237 157 L246 244 Q173 265 92 244 L100 157 Q110 84 92 48Z"/>
+<path id="sleeve" d="M92 48 Q64 55 49 103 L13 196 L54 214 L100 140 Q109 82 92 48Z"/>
+<path id="hem" d="M93 223 Q170 243 244 223 L246 246 Q174 268 91 246Z"/>
+<g id="coat" stroke="#142630" stroke-width="2" stroke-linejoin="round"><use href="#sleeve"/><use href="#sleeve" transform="translate(338 0) scale(-1 1)"/><use href="#torso"/><use href="#hem"/><path d="M133 27 L135 10 Q170 25 203 10 L206 27 Q171 60 133 27Z"/><path d="M169 43V256 M98 137 Q169 146 238 137 M105 162L145 188 M232 162L193 188 M21 177L63 197 M317 177L275 197" fill="none"/></g>
+<g id="click"><circle r="13" fill="#192d39" stroke="white" stroke-width="2"/><circle r="4" fill="white"/><path d="M6 4L12 29L17 22L24 31L28 27L21 19L29 17Z" fill="white" stroke="#192d39"/></g>
+<path id="selection" d="M170 44Q190 42 206 27Q231 33 246 48Q230 85 236 136L170 141Z"/>
+</defs>
+<rect width="1140" height="465" fill="#101a22" rx="18"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#f3f6fa">
+<text x="30" y="46" font-weight="bold" font-size="24">QuadraZone</text>
+<text x="1110" y="44" text-anchor="end" fill="#97edcd" font-size="15" letter-spacing="2">SELEZIONE PER ZONE</text>
+<path stroke="#33444d" d="M30 66H1110 M380 90V435 M760 90V435"/>
+<g transform="translate(20 90)"><use href="#coat" fill="#328ed5"/><g stroke="#ed5b51" stroke-width="6" fill="none"><use href="#hem" fill="#e24f42"/><path d="M169 43V256 M98 137 Q169 146 238 137 M105 162L145 188 M232 162L193 188 M21 177L63 197 M317 177L275 197 M92 48 Q109 80 100 140 M246 48Q229 80 237 140 M133 27 Q169 57 206 27"/></g></g>
+<g transform="translate(400 90)"><use href="#coat" fill="url(#fabric)"/><use href="#selection" fill="#ff813d"/><use href="#click" x="202" y="99"/></g>
+<g transform="translate(780 90)"><use href="#coat" fill="url(#fabric)"/><use href="#selection" fill="#ff813d"/><use href="#sleeve" transform="translate(338 0) scale(-1 1)" fill="#ff813d"/><use href="#click" x="270" y="136"/></g>
+<g font-weight="bold" font-size="21"><text x="34" y="396">01  ·  Mappa densità</text><text x="410" y="396">02  ·  Clic</text><text x="790" y="396">03  ·  Maiusc + clic</text></g>
+<g font-size="16" fill="#c6d6df"><text x="34" y="427">Rosso per le fasce più fitte</text><text x="410" y="427">Parti dal centro del pannello</text><text x="790" y="427">Aggiungi la manica e premi Invio</text></g>
+</g></svg>

@@ -44,6 +44,15 @@ class QFSettings(bpy.types.PropertyGroup):
     smoothing: IntProperty(name="Rilassa file libere", min=0, max=20, default=3)
     paint: BoolProperty(name="Usa zone dipinte", default=True)
     guides: BoolProperty(name="Usa spigoli guida", default=True)
+    source_density: FloatProperty(name="Densità originale", default=0, min=0, max=1,
+        description="Avvicina i quad nelle zone fitte della sorgente durante il rilassamento")
+    smooth_preview: EnumProperty(name="Smooth geometrico", default="AUTO", items=[
+        ("AUTO", "Automatico", "Un livello Catmull-Clark reversibile fino a 1500 quad senza spigoli vivi"),
+        ("ON", "Sempre", "Un livello Catmull-Clark sul risultato"),
+        ("OFF", "Disattivato", "Mantieni la sola mesh di base")])
+    plane: EnumProperty(name="Piano", default="ORIGIN", items=[
+        ("ORIGIN","Origine locale","Usa lo zero dell'asse locale"),
+        ("CENTER","Centro mesh","Usa il centro dei limiti locali della mesh")])
     curvature: FloatProperty(name="Curvatura", min=0, max=1, default=0,
                              description="Aumenta la densità dove le normali cambiano direzione")
     gain: FloatProperty(name="Intensità densità", min=0, max=5, default=2)
@@ -74,7 +83,7 @@ class QFSettings(bpy.types.PropertyGroup):
 
 
 class Job:
-    def __init__(self, context, source=None):
+    def __init__(self, context, source=None, zone=False):
         self.temp = tempfile.TemporaryDirectory(prefix="quadrafit-")
         self.folder = Path(self.temp.name)
         self.process = None
@@ -82,8 +91,14 @@ class Job:
         self.matrix = self.source.matrix_world.copy()
         settings = context.scene.quadrafit
         self.cfg = {key: getattr(settings, key) for key in QFSettings.__annotations__}
+        self.cfg["zone"] = zone
+        self.offset = Vector()
+        if zone:
+            self.cfg.update(method="FLOW", mirror="NONE", boundary=True, rebuild="OFF",
+                            repair=True, sharp=False, uv=True, weights=False, materials=True,
+                            steps=max(4, self.cfg["steps"]), bias=0., hide=True)
         if self.cfg["method"] == "BIPED":
-            self.cfg.update(mirror="NONE",weights=False, curvature=0., paint=False, guides=False, bias=0.,
+            self.cfg.update(source_density=0., mirror="NONE",weights=False, curvature=0., paint=False, guides=False, bias=0.,
                             sharp=False, rebuild="OFF")
         self.cfg["scale"] = [col.xyz.length for col in self.matrix.col[:3]]
         depsgraph = context.evaluated_depsgraph_get()
@@ -99,6 +114,15 @@ class Job:
         try:
             if not mesh.polygons:
                 raise ValueError("Seleziona un oggetto con facce")
+            if self.cfg["mirror"] != "NONE":
+                axis = "xyz".index(self.cfg["mirror"])
+                coords = parts.points(mesh)[parts.array(mesh.loops, "vertex_index"), axis]
+                lo, hi = float(coords.min()), float(coords.max())
+                if self.cfg["plane"] == "CENTER":
+                    self.offset[axis] = (lo + hi) / 2
+                    mesh.transform(Matrix.Translation(-self.offset))
+                if not lo < self.offset[axis] < hi:
+                    raise ValueError("Il piano non attraversa la mesh. Usa Centro mesh o Asimmetrica")
             geometry.save(self.folder / "in.npz", mesh)
             fields.snapshot(mesh, self.source, self.cfg, self.folder)
         finally:
@@ -132,7 +156,7 @@ class Job:
         mesh = geometry.load(self.folder / "out.npz", slots)
         obj = None
         try:
-            mesh.transform(Matrix.Diagonal(Vector(report["inverse"])).to_4x4())
+            mesh.transform(Matrix.Translation(self.offset) @ Matrix.Diagonal(Vector(report["inverse"])).to_4x4())
             mesh.polygons.foreach_set("use_smooth", np.full(len(mesh.polygons), not self.cfg["sharp"]))
             mesh.update()
             mesh.name = self.source.name + "_Quad"
@@ -140,6 +164,14 @@ class Job:
             context.collection.objects.link(obj)
             fields.restore(obj, self.folder, self.cfg)
             obj.matrix_world = self.matrix
+            smooth = self.cfg["smooth_preview"]
+            if not report.get("bones") and (smooth == "ON" or (
+                    smooth == "AUTO" and not self.cfg["sharp"] and len(mesh.polygons) <= 1500)):
+                mod = obj.modifiers.new("QuadraFit · Smooth", "SUBSURF")
+                mod.levels = mod.render_levels = 1
+                mod.show_only_control_edges = True
+                mod.boundary_smooth = "PRESERVE_CORNERS"
+                report["subdivision"] = 1
             obj.show_wire = self.cfg["wire"]
             obj.show_all_edges = True
             obj["qf_source"] = self.source
@@ -166,6 +198,7 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
     bl_label = "Retopologia completa"
     bl_description = "Confronta le varianti e crea una nuova mesh. Esc per annullare"
     bl_options = {'UNDO', 'BLOCKING'}
+    zone: BoolProperty(default=False, options={'HIDDEN','SKIP_SAVE'})
     timer = None
     job = None
 
@@ -175,7 +208,7 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
 
     def execute(self, context):
         self.sources = [context.object]
-        if context.scene.quadrafit.batch:
+        if context.scene.quadrafit.batch and not self.zone:
             self.sources.extend(o for o in context.selected_objects if o != context.object and o.type == 'MESH')
         self.outputs = []
         self.errors = []
@@ -192,7 +225,7 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
             source = self.sources[self.index]
             try:
                 if not self.job:
-                    self.job = Job(context, source)
+                    self.job = Job(context, source, self.zone)
                     self.job.start()
                     if not bpy.app.background:
                         return {'RUNNING_MODAL'}
@@ -334,6 +367,13 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         layout.prop(cfg, "method")
         if cfg.method != "BIPED":
             layout.prop(cfg, "mirror")
+            if cfg.mirror != "NONE":
+                layout.prop(cfg, "plane")
+                layout.label(text=f"Metà +{cfg.mirror.upper()} riflessa sul lato negativo", icon='INFO')
+            layout.prop(cfg, "source_density", slider=True)
+            if cfg.source_density and not cfg.steps:
+                layout.label(text="Aumenta Rilassamento per la densità", icon='INFO')
+            layout.prop(cfg, "smooth_preview")
         layout.prop(cfg, "repair")
         if cfg.method == 'BIPED':
             box = layout.box()
@@ -426,6 +466,12 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 stats = report["best"]
                 box = layout.box()
                 box.label(text=stats.get("method", "Risultato alla creazione"))
+                if report.get("subdivision"):
+                    box.label(text="Smooth · Subdivision ×1", icon='MOD_SUBSURF')
+                if stats.get("pairs"):
+                    box.label(text=f"Simmetria · {stats['pairs']:,} coppie")
+                if report.get("repair", {}).get("caps"):
+                    box.label(text=f"Microfori riparati · {report['repair']['caps']}")
                 if report.get("proxy"):
                     proxy = report["proxy"]
                     box.label(text="Volume ricostruito", icon='INFO')

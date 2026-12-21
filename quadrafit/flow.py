@@ -115,13 +115,28 @@ def fit(bm, surface, iterations):
         bm.normal_update()
 
 
-def generate(obj, result, target, surface, cfg):
+def generate(obj, result, target, surface, cfg, variant=0):
     # Optimize the coarse connectivity before inserting regular vertices.
     # An unpaired triangle produces 3 quads, a paired one contributes 2.
     levels = 2 if target >= 2800 else 1
     count = max(20, round(target/(2.22 * 4**(levels-1))))
+    if cfg.get("zone"):
+        count = max(20,round(count*(.88,1,.78)[variant]))
     coarse = cage.simplify(obj, count, cfg)
     try:
+        if cfg.get("zone"):
+            # Round the zig-zag left when the selected hem follows triangles.
+            for _ in range((2,0,4)[variant]):
+                moves=[]
+                for v in coarse.verts:
+                    if not v.is_boundary:
+                        continue
+                    a = [e.other_vert(v).co for e in v.link_edges if e.is_boundary]
+                    if len(a)==2:
+                        moves.append((v, v.co.lerp((a[0]+a[1])*.5,.38)))
+                for v,p in moves:
+                    v.co = p
+            coarse.normal_update()
         pairs = pair_triangles(coarse)
         cage.split_faces(coarse, result, surface)
     finally:
@@ -136,7 +151,7 @@ def generate(obj, result, target, surface, cfg):
     return dict(pairs=pairs, coarse_target=count)
 
 
-def untangle(bm):
+def untangle(bm, soften_rim=False):
     """Relax only corners that fold backwards in their own face plane."""
     bm.verts.index_update()
     verts = list(bm.verts)
@@ -169,7 +184,7 @@ def untangle(bm):
                     continue
                 direction /= size
                 distance = 0.06*np.linalg.norm(edge) - (xyz[b]-xyz[a]).dot(direction)
-                free = [(i,w) for i,w in ((a,-0.5),(b,1),(c,-0.5)) if not verts[i].is_boundary]
+                free = [(i,w) for i,w in ((a,-0.5),(b,1),(c,-0.5)) if soften_rim or not verts[i].is_boundary]
                 weight = sum(w*w for i,w in free)
                 for i,w in free:
                     xyz[i] += direction * (w*max(0,distance)/weight)
@@ -205,26 +220,63 @@ def intersections(bm):
             if a < b and not set(bm.faces[a].verts).intersection(bm.faces[b].verts)]
 
 
-def refine_local(bm, closed):
-    """Limit smoothing to collisions on a single closed sculpt. Keep the best pass."""
-    folds = untangle(bm)
+def separate_contacts(bm, pairs):
+    """Minimum separating translations on candidate planes of colliding quads."""
+    from mathutils import Vector
+
+    shifts = {}
+    for a, b in pairs:
+        ca, cb = a.calc_center_median(), b.calc_center_median()
+        radius = min(a.calc_perimeter(), b.calc_perimeter()) * 0.25
+        axes = [a.normal, b.normal, ca - cb]
+        axes.extend(f.normal.cross(e.verts[0].co - e.verts[1].co) for f in (a, b) for e in f.edges)
+        best = float("inf")
+        direction = None
+        for axis in axes:
+            if axis.length < 1e-10:
+                continue
+            n = axis.normalized()
+            ax = [v.co.dot(n) for v in a.verts]
+            bx = [v.co.dot(n) for v in b.verts]
+            for d, sign in ((max(bx) - min(ax), 1), (max(ax) - min(bx), -1)):
+                if d < best:
+                    best = d
+                    direction = n * sign
+        if direction is None:
+            continue
+        move = direction * min(0.20 * radius, 0.55 * max(best, 0) + 0.03 * radius)
+        for f, vector in ((a, move), (b, -move)):
+            for v in f.verts:
+                shifts.setdefault(v, []).append(vector)
+    for vertex, values in shifts.items():
+        vertex.co += sum(values, Vector()) / len(values)
+    bm.normal_update()
+
+
+def refine_local(bm, closed, soften_rim=False):
+    """Limit smoothing to local collisions. Keep the best pass."""
+    folds = untangle(bm, soften_rim)
     pairs = intersections(bm)
     before = len(pairs)
     if not closed or not before:
         return folds, before, before
     best = (before + folds, folds, before)
     backup = [v.co.copy() for v in bm.verts]
-    for step in range(8):
+    for step in range(14 if soften_rim else 8):
         region = {v for pair in pairs for f in pair for v in f.verts}
+        if any(v.is_boundary for v in region):
+            region = {v for v in region if not v.is_boundary}
+            if not region:
+                break
         if step >= 4:
-            region.update(e.other_vert(v) for v in list(region) for e in v.link_edges)
+            region.update(e.other_vert(v) for v in list(region) for e in v.link_edges if not e.other_vert(v).is_boundary)
         # Large overlaid surfaces need a new reconstruction, not more smoothing.
         if len(region) > 0.1 * len(bm.verts):
             break
         bmesh.ops.smooth_vert(bm, verts=list(region), factor=0.48,
                               use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.normal_update()
-        folds = untangle(bm)
+        folds = untangle(bm, soften_rim)
         pairs = intersections(bm)
         score = (len(pairs) + folds, folds, len(pairs))
         if score < best:
@@ -235,4 +287,21 @@ def refine_local(bm, closed):
     for v, point in zip(bm.verts, backup):
         v.co = point
     bm.normal_update()
+    if soften_rim and 0 < best[2] <= min(64, .02 * len(bm.faces)):
+        # In a narrow hem the remaining pairs may be on opposite pinned
+        # boundaries. Test short separating steps and retain only improvements.
+        for _ in range(6):
+            pairs = intersections(bm)
+            if not pairs or len(pairs) > 64:
+                break
+            separate_contacts(bm, pairs)
+            folds = untangle(bm, True)
+            hits = len(intersections(bm))
+            score = (hits + folds, folds, hits)
+            if score < best:
+                best = score
+                backup = [v.co.copy() for v in bm.verts]
+        for v, point in zip(bm.verts, backup):
+            v.co = point
+        bm.normal_update()
     return best[1], best[2], before

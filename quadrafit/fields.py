@@ -43,7 +43,7 @@ def snapshot(mesh, obj, cfg, folder):
     if weights:
         arrays["weights"] = np.asarray(weights, dtype=np.float64)
         cfg["groups"] = names
-    if arrays or cfg["curvature"] or (cfg["mirror"] == "NONE" and cfg["bias"]):
+    if arrays or cfg.get("source_density") or cfg["curvature"] or (cfg["mirror"] == "NONE" and cfg["bias"]):
         mesh.calc_loop_triangles()
         tris = np.empty(len(mesh.loop_triangles)*3, dtype=np.int32)
         mesh.loop_triangles.foreach_get("loops", tris)
@@ -95,6 +95,8 @@ class Surface:
             self.uv = data.get("uv")
             self.weights = data.get("weights")
             self.controls = data.get("controls")
+            if cfg.get("source_density"):
+                self.add_density(cfg["source_density"])
             if cfg["curvature"]:
                 self.add_curvature(cfg["curvature"])
             if self.axis < 0 and cfg["bias"]:
@@ -109,6 +111,25 @@ class Surface:
         self.active = self.controls is not None or self.guide is not None
         if self.controls is not None or self.uv is not None or self.weights is not None:
             self.map = BVHTree.FromPolygons(self.points.tolist(), self.tris.tolist(), all_triangles=True)
+
+    def add_density(self, strength):
+        """Diffuse log samples per unit area on the welded triangle graph."""
+        _, ids = np.unique(self.points, axis=0, return_inverse=True)
+        tri = ids.ravel()[self.tris]
+        a, b, c = self.points[self.tris].transpose(1, 0, 2)
+        areas = np.maximum(1e-20, np.linalg.norm(np.cross(b-a, c-a), axis=1))
+        count = np.bincount(tri.ravel())
+        sums = np.bincount(tri.ravel(), weights=np.repeat(-np.log(areas), 3))
+        signal = sums / count.clip(1)
+        for _ in range(3):
+            mass = np.repeat(signal[tri].mean(axis=1), 3)
+            signal = np.bincount(tri.ravel(), weights=mass) / count.clip(1)
+        lo, hi = np.percentile(signal[count>0], [10, 95])
+        field = np.zeros(len(self.points))
+        field[self.tris] = np.clip((signal[tri]-lo)/max(hi-lo, np.log(2)), 0, 1)
+        if self.controls is None:
+            self.controls = np.zeros((len(self.points), 2))
+        self.controls[:, 0] = np.maximum(self.controls[:, 0], strength * field)
 
     def add_curvature(self, strength):
         # Variation of adjacent face normals, accumulated at each source vertex.

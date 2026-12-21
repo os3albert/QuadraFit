@@ -1,8 +1,8 @@
-# QuadraFit 0.7 · Guida pratica
+# QuadraFit 0.8 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.7.0/downloads/0.7.0/quadrafit-0.7.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
-Per correggere una zona vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
+Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 ## Prima retopologia
 
@@ -14,6 +14,48 @@ Per correggere una zona vai a [Ricostruire una parte da una foto](#ricostruire-u
 6. Per impostazione iniziale il render usa la sorgente. **Alterna mesh nel render** cambia quale delle due mesh viene renderizzata. Controlla le icone della camera se hai creato più versioni. Per esportare solo la retopologia selezionala e usa **Selected Objects** nelle opzioni di esportazione.
 
 Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre oggetti e 6.000 quad il budget complessivo è circa 18.000. Ogni oggetto riceve una mesh distinta. Esc conserva gli oggetti già elaborati.
+
+## Selezionare abiti e superfici con QuadraZone
+
+[Scarica QuadraZone 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrazone-1.0.0.zip) e [QuadraFit 0.8](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+
+![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
+
+1. Seleziona una mesh in posa di riposo. Apri **N → QuadraZone → Mappa densità**. Il rosso mostra le fasce fitte, il blu le superfici più rade. Il calcolo usa la mesh di base. Per una vista coerente disattiva temporaneamente le deformazioni visibili o lavora su una copia con modificatori applicati.
+2. Clicca sulla superficie liscia della coscia o al centro di un pannello della giacca. La selezione arancione segue la superficie anche dietro. Ruota la vista per controllarla. Premi **D** per nascondere la mappa e lasciare la selezione.
+3. Usa **Maiusc + clic** per aggiungere una tasca o una manica. **Ctrl + clic** sottrae una zona. Su Mac usa il tasto Control. Un clic semplice sostituisce la selezione. **Backspace** rimuove l'ultimo clic. **Esc** annulla l'anteprima.
+4. Premi **Invio** e correggi le facce in Edit Mode. Scrivi un nome, per esempio *Pantaloni*. **Estrai copia** crea un oggetto statico con materiali e mappe UV. **Estrai e retopologizza** crea anche una mesh a quad con Flusso organico, trasferimento della UV attiva e ricostruzione volumetrica disattivata. Il pulsante usa almeno quattro passi di rilassamento. Per scegliere un altro motore usa **Estrai copia**, poi apri QuadraFit.
+5. Con **Torna al modello** riparti dalla sorgente per un altro capo. Le copie restano nell'Outliner, inizialmente escluse dal render. Se vuoi elaborarle insieme selezionale e attiva **Tutte le mesh selezionate** in QuadraFit. Il budget vale per ogni oggetto.
+
+### Se il colore arancione supera la cucitura
+
+| Cosa osservi | Regolazione da provare |
+|---|---|
+| La zona oltrepassa l'orlo | Durante la selezione premi **−** per abbassare la soglia di 0,03. Dopo Esc aumenta **Chiudi interruzioni** da 3 a 4 e riprova. |
+| Il pannello si spezza in troppe parti | Premi **+** per alzare la soglia. Unisci i pezzi con Maiusc. Per ignorare le pieghe usa 180°. |
+| Vuoi solo la zona prima della fascia rossa | Porta **Chiudi interruzioni** a 0 e clicca nella parte blu. Con valori positivi le fasce vengono spartite tra le zone vicine. |
+| Il modello ha una densità uniforme | Usa materiali, pieghe oppure seleziona un anello chiuso di spigoli in Edit Mode e scegli **Ctrl + E → Mark Seam**. Lascia attivo **Rispetta cuciture UV**. |
+| La selezione si ferma su ogni isola UV | Attiva **Collega bordi coincidenti**. Se i lembi sovrapposti devono restare distinti disattivalo. Con **Separa materiali** attivo il clic resta nel materiale corrente. |
+| La copia manca di piccoli dettagli | Aumenta il budget, controlla il contorno e riprova. Per conservare esattamente il bordo estratto usa la copia senza retopologia. |
+
+La soglia è relativa alla distribuzione delle facce nell'oggetto. A 1 la barriera di densità è disattivata. La procedura cerca confini geometrici. Una stampa sulla texture da sola non crea un bordo. Strati interni, abiti sovrapposti e orli irregolari richiedono controllo. Le parti restano separate, senza rig. I bordi di retopologie indipendenti possono avere numeri di vertici diversi. Controlla gli incastri e raccorda manualmente le parti che devono essere continue.
+
+## Distribuire i quad in base alla densità
+
+**Soglia densità** in QuadraZone decide dove si ferma il clic. **Densità originale** in QuadraFit regola la distribuzione dei vertici del risultato. A 0 la concentrazione iniziale è ignorata. Prova **0,75** con **Rifinitura e output → Rilassamento 4–8** e **Densità e flusso → Intensità densità 2**. Una densità forte può riprodurre rumore e aumentare la distorsione. Per guidare solo il volto o i polsi usa la densità dipinta.
+
+![Due griglie reali da 600 quad. La zona verde contiene 171 vertici senza influenza e 181 con influenza massima](docs/density.svg)
+
+In questa prova il lato destro della griglia di ingresso è più fitto. Con QuadriFlow, un tentativo, otto passi di rilassamento e intensità 4, il quarto destro passa da 171 a 181 vertici senza cambiare il numero di quad. L'effetto è una preferenza del rilassamento e della scelta tra candidati. Dipende da forma, budget, bordi e qualità. Non introduce suddivisioni selettive a ogni fascia rossa. Con rilassamento zero manca lo spostamento dei punti. Il metodo Bipede FK segue il proprio schema di anelli.
+
+## Simmetria X e smooth
+
+![La metà positiva viene calcolata e riflessa con una sola fila di vertici sul piano](docs/mirror.svg)
+
+1. Per un corpo intero scegli **QuadriFlow → Simmetria X**. Guarda gli assi locali. La geometria della metà **+X** viene riflessa verso −X. Per preservare tasche diverse o una manica sola scegli **Asimmetrica**.
+2. Scegli **Origine locale** se lo zero locale coincide con la linea centrale. Altrimenti prova **Centro mesh**, a metà degli estremi sull'asse scelto. Su una posa sbilanciata conviene posizionare manualmente l'origine. Anche Y e Z usano lo stesso metodo.
+3. Parti da due o tre tentativi e mantieni il controllo topologico. Il riquadro del risultato mostra le coppie. Se il calcolo fallisce, verifica aperture e sovrapposizioni, aumenta il budget o usa **Automatico** per consentire anche Gabbia. Le UV e i materiali vengono campionati sui due lati della sorgente.
+4. **Smooth geometrico → Automatico** aggiunge un modificatore Subdivision Surface Catmull-Clark di livello 1 ai risultati fino a 1.500 quad senza spigoli vivi. **Sempre** forza un livello anche sopra la soglia. **Disattivato** conserva la base. Il modificatore è reversibile e può arrotondare i bordi o ridurre il volume. Esamina la silhouette e attivalo solo se utile. Il conteggio e le misure riguardano la mesh di base. Un livello di suddivisione di una mesh di soli quad quadruplica le facce valutate. Il profilo Bipede FK usa i propri modificatori.
 
 ## Ricostruire una parte da una foto
 
