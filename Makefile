@@ -1,0 +1,15 @@
+BLENDER ?= blender
+FLAGS = -b --factory-startup --python-exit-code 1
+
+.PHONY: build test demo
+
+build:
+	mkdir -p dist
+	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.1.0.zip
+
+test:
+	$(BLENDER) $(FLAGS) -P tests/smoke.py
+
+demo:
+	$(BLENDER) $(FLAGS) -P tests/demo.py

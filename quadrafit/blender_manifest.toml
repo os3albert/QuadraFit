@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "quadrafit"
+version = "0.1.0"
+name = "QuadraFit"
+tagline = "Compare QuadriFlow meshes and fit quads to your original surface"
+maintainer = "QuadraFit contributors"
+type = "add-on"
+tags = ["Mesh", "Modeling"]
+blender_version_min = "4.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Exchange temporary mesh data with local Blender"
