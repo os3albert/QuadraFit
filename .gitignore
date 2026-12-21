@@ -2,3 +2,5 @@ __pycache__/
 *.blend*
 dist/
 *.zip
+!downloads/*/*.zip
+!downloads/*/*.blend
