@@ -97,6 +97,23 @@ La suite completa è stata eseguita su Blender 4.3.2 per Linux. Il test di regre
 
 Test mirati su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1. Gli ZIP installati e il pannello grafico sono stati verificati con Blender 5.2.2 LTS. Per costruire il plugin autonomo usa `make build`. Vengono inclusi gli stessi moduli atlas.py e surface.py di QuadraClean.
 
+## Regressioni della versione 0.11.0
+
+Confronto con v0.10.0 su Blender 4.3.2 Linux. Le scene sintetiche di `tests/seams.py` isolano quattro difetti. Il conteggio dei flussi nella nuova interfaccia include il quad iniziale.
+
+| Caso | Prima | Adesso |
+| --- | --- | --- |
+| Ghiera da 48 × 12 quad | 96 e 24 attraversamenti | 48 e 12 quad distinti, entrambi i flussi chiusi |
+| Pannello estratto da 16 × 10 quad | 0 cuciture, 0 spigoli netti, 0 guide | 10 cuciture, 10 spigoli netti, 16 guide come sulla sorgente |
+| Due quad separati con un solo bordo marcato, in QuadraClean e QuadraZone | Da 8 a 6 vertici | 8 vertici con la protezione attiva, 6 disattivandola |
+| Voxel Remesh con Extend e UV sul bordo sinistro | 177.116 pixel con blu indesiderato su 177.116 colorati | 0 su 177.116 |
+
+Il test delle marcature confronta gli estremi degli spigoli anche per una selezione parziale. Per la manica, il test automatico usa una fila di 24 quad con due tagli diametralmente opposti. Misura 12 quad fra i tagli e 24 sull’anello. La [prova grafica](GUIDA.md#cuciture-e-flussi-chiusi) usa 18 file e due tagli più vicini fra loro per mostrare il pannello anteriore da 6 quad.
+
+Il test colore usa un cubo, 48 voxel sul lato lungo e un atlante da 512 × 512. L’immagine di 2 × 2 pixel ha il lato sinistro rosso e il destro blu. Tutte le UV sono (0, 0.5). Si contano i pixel con almeno un canale sopra 0,01 e, fra questi, quelli con blu sopra 0,01. La mediana RGB passa da `[0.502, 0, 0.502]` a `[1, 0, 0]`. È un caso limite costruito per rendere evidente il campionamento dal lato opposto. Su personaggi con strati vicini rimane il rischio di proiettare il colore dalla superficie sbagliata.
+
+Su Linux, suite completa con Blender 4.3.2. In Blender 5.2.2 LTS sono stati validati e installati i quattro ZIP e sono stati provati pannello, flussi, colore con entrambe le estensioni, pulizia, selezione, recupero delle parti aperte e profili per oggetti. Con Blender 5.3.1 sono passati i test di cuciture, atlante, fori e deformazioni del bipede. Queste prove non misurano la deformazione facciale su un personaggio reale.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -104,9 +121,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.10.0.zip
+blender -b --command extension validate dist/quadrafit-0.11.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
-blender -b --command extension validate dist/quadrazone-1.1.0.zip
+blender -b --command extension validate dist/quadrazone-1.2.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
@@ -115,6 +132,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
 blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
 blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
 blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
+blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py

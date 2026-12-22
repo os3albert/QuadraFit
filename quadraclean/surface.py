@@ -45,7 +45,7 @@ def paired(keys):
     return ix[:-1][hit], ix[1:][hit], repeated
 
 
-def inspect_mesh(mesh, protect_material=True, crease=55):
+def inspect_mesh(mesh, protect_material=True, crease=55, protect_seams=True):
     xyz = positions(mesh)
     n = len(xyz)
     if not len(mesh.polygons) or not np.isfinite(xyz).all():
@@ -83,6 +83,8 @@ def inspect_mesh(mesh, protect_material=True, crease=55):
     if protect_material:
         good &= mat[faces[i]] == mat[faces[j]]
     sharp = read(mesh.edges, "use_edge_sharp", dtype=np.bool_)
+    if protect_seams:
+        sharp |= read(mesh.edges, "use_seam", dtype=np.bool_)
     good &= ~(sharp[ids[i]] | sharp[ids[j]])
     i, j = i[good], j[good]
     allow = np.zeros(len(loops), bool)

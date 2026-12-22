@@ -87,13 +87,30 @@ def pixels(mesh, xyz, size):
             yield (y * size + x)[inside], a + (b - a) * u[inside, None] + (c - a) * v[inside, None]
 
 
-def sample(data, uv):
+def sample(data, uv, extension="REPEAT", interpolation="Linear"):
+    """Apply the image node's border mode to each tap, including the half-pixel rim."""
     h, w = data.shape[:2]
-    x, y = (uv * (w, h) - 0.5).T
+    if extension == "MIRROR":
+        uv = 1 - np.abs(uv % 2 - 1)
+    if extension in {"EXTEND", "MIRROR"}:
+        uv = np.clip(uv, 0, 1)
+
+    def fetch(x, y):
+        if extension == "REPEAT":
+            return data[y % h, x % w]
+        color = data[y.clip(0, h - 1), x.clip(0, w - 1)]
+        if extension == "CLIP":
+            color[(x < 0) | (x >= w) | (y < 0) | (y >= h)] = 0
+        return color
+
+    xy = uv * (w, h)
+    if interpolation == "Closest":
+        return fetch(*np.floor(xy).astype(int).T)
+    x, y = (xy - 0.5).T
     a, b = np.floor(x).astype(int), np.floor(y).astype(int)
     s, t = (x - a)[:, None], (y - b)[:, None]
-    return (1 - t) * ((1 - s) * data[b % h, a % w] + s * data[b % h, (a + 1) % w]) + t * (
-        (1 - s) * data[(b + 1) % h, a % w] + s * data[(b + 1) % h, (a + 1) % w]
+    return (1 - t) * ((1 - s) * fetch(a, b) + s * fetch(a + 1, b)) + t * (
+        (1 - s) * fetch(a, b + 1) + s * fetch(a + 1, b + 1)
     )
 
 
@@ -140,7 +157,8 @@ def sources(obj, materials):
                     1.055 * np.maximum(data, 0) ** (1 / 2.4) - 0.055,
                 )
             cache[image] = data
-        result[i] = cache[image]
+        # Sampler settings belong to the node, even for shared image data.
+        result[i] = (cache[image], node.extension, node.interpolation)
     if not cache:
         raise ValueError("Seleziona l'originale con texture a colori")
     return result
@@ -183,8 +201,12 @@ def bake(obj, mesh, target, size):
         uv = a + (b - a) * u + (c - a) * v
         for material in np.unique(materials[t]):
             use = materials[t] == material
-            data = images[material]
-            rgba[ids[use], :3] = sample(data, uv[use]) if data.ndim == 3 else data
+            source = images[material]
+            if isinstance(source, tuple):
+                data, extension, interpolation = source
+                rgba[ids[use], :3] = sample(data, uv[use], extension, interpolation)
+            else:
+                rgba[ids[use], :3] = source
         rgba[ids, 3] = 1
     if not total:
         raise ValueError("Atlante UV vuoto. Aumenta la risoluzione o riduci le isole")

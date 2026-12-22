@@ -41,7 +41,7 @@ class QZSettings(bpy.types.PropertyGroup):
     seams: BoolProperty(
         name="Rispetta cuciture UV",
         default=True,
-        description="Confini manuali segnati con Ctrl+E → Mark Seam",
+        description="Blocca la selezione e la saldatura sui tagli manuali segnati con Mark Seam",
     )
     hole_percent: FloatProperty(
         name="Area foro max (%)",
@@ -99,6 +99,26 @@ def select(obj, mask):
     bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
 
 
+def copy_edge_marks(src, mesh, use):
+    """Follow selected corners across the new edge numbering, including many-to-one joins."""
+    source = array(src.loops, "edge_index")[use]
+    target = array(mesh.loops, "edge_index")
+    for name in ("use_seam", "use_edge_sharp"):
+        marks = array(src.edges, name, np.bool_)[source]
+        if marks.any():
+            dest = np.zeros(len(mesh.edges), np.bool_)
+            dest[target[marks]] = True
+            mesh.edges.foreach_set(name, dest)
+    guide = src.attributes.get("qf_flow")
+    if guide and guide.domain == "EDGE" and guide.data_type == "INT":
+        values = array(guide.data, "value")[source]
+        if values.any():
+            dest = np.zeros(len(mesh.edges), np.int32)
+            np.maximum.at(dest, target, values)
+            layer = mesh.attributes.new(name="qf_flow", type="INT", domain="EDGE")
+            layer.data.foreach_set("value", dest)
+
+
 def extract(ctx, obj, mask, cfg):
     """Preserve corner UV coordinates independently from geometric vertex welding."""
     src = obj.data
@@ -108,11 +128,21 @@ def extract(ctx, obj, mask, cfg):
     use = np.repeat(mask, lengths)
     indices = array(src.loops, "vertex_index")[use]
     coords = array(src.vertices, "co", np.float32, 3)
+    verts, inverse = np.unique(indices, return_inverse=True)
+    coords = coords[verts]
     if cfg.weld:
-        coords, inverse = np.unique(coords[indices], axis=0, return_inverse=True)
-    else:
-        verts, inverse = np.unique(indices, return_inverse=True)
-        coords = coords[verts]
+        # Keep the original identities at marked seams. One shared vertex
+        # stays shared, two physically split panels stay apart.
+        keys = coords
+        if cfg.seams:
+            seam = array(src.edges, "use_seam", np.bool_)
+            if seam.any():
+                locked = np.zeros(len(src.vertices), bool)
+                locked[array(src.edges, "vertices", width=2)[seam]] = True
+                keys = np.column_stack((coords, np.where(locked[verts], verts + 1, 0)))
+        _, keep, group = np.unique(keys, axis=0, return_index=True, return_inverse=True)
+        coords = coords[keep]
+        inverse = group.ravel()[inverse.ravel()]
     mesh = bpy.data.meshes.new(cfg.piece.strip() or "Zona")
     piece = None
     try:
@@ -128,6 +158,7 @@ def extract(ctx, obj, mask, cfg):
         for prop, dt in (("material_index", np.int32), ("use_smooth", np.bool_)):
             mesh.polygons.foreach_set(prop, array(src.polygons, prop, dt)[mask])
         mesh.update(calc_edges=True)
+        copy_edge_marks(src, mesh, use)
         for layer in src.uv_layers:
             dest = mesh.uv_layers.new(name=layer.name, do_init=False)
             dest.uv.foreach_set("vector", array(layer.uv, "vector", np.float32, 2)[use].ravel())

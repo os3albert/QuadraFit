@@ -1,6 +1,6 @@
-# QuadraClean 1.1 · Pulire un modello importato
+# QuadraClean 1.2 · Pulire un modello importato
 
-[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadraclean-1.1.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
+[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadraclean-1.2.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
 
 Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Python incluso in Blender. Puoi usarla anche senza QuadraFit e QuadraZone.
 
@@ -8,7 +8,7 @@ Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Pyth
 
 ## Ripristinare il colore dopo il remesh
 
-La funzione è inclusa in QuadraClean 1.1 ed è disponibile anche come [QuadraTexture 1.0 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadratexture-1.0.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
+La funzione è inclusa in QuadraClean 1.2 ed è disponibile anche come [QuadraTexture 1.1 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadratexture-1.1.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
 
 **Se hai ancora l’originale e devi fare il Voxel Remesh**
 
@@ -22,6 +22,8 @@ La funzione è inclusa in QuadraClean 1.1 ed è disponibile anche come [QuadraTe
 2. Seleziona la mesh da correggere e nel campo **Originale** scegli la mesh importata con le UV integre. Sul risultato di QuadraFit puoi lasciare vuoto il campo per risalire alla sorgente. In caso di superfici sovrapposte preferisci la parte isolata con UV integre.
 3. Premi **Ripristina texture**. Viene creata una nuova copia statica della forma valutata, con un nuovo atlante UV e una nuova immagine del colore incorporata. In QuadraClean usa **Esporta copia GLB**. Con QuadraTexture usa l’esportatore glTF di Blender con **Selected Objects**. Nel render resta abilitata la sorgente.
 4. Verifica le zone vicine fra loro, soprattutto denti, labbra, palpebre, dita e tessuti a contatto. Campioni lontani indica quanti pixel sono stati proiettati a più del 3% della diagonale della sorgente. Anche una distanza piccola può corrispondere allo strato sbagliato.
+
+**Se al bordo compare il colore del lato opposto** apri lo Shader Editor sulla sorgente e controlla **Image Texture → Extension**. Se l’immagine deve finire al bordo, scegli **Extend** e ripeti il trasferimento partendo dalla sorgente integra. Se il motivo si ripete intenzionalmente, lascia **Repeat**. **Mirror** riflette il motivo e **Clip** usa nero fuori immagine nel trasferimento opaco. Ogni nodo conserva la propria modalità. **Closest** legge il pixel più vicino, **Linear** interpola i quattro vicini. Per **Cubic** e **Smart** si usa un’approssimazione bilineare.
 
 **Limiti** — Il trasferimento riguarda il colore di base opaco da una Image Texture collegata direttamente a Base Color di Principled BSDF con UV attive. Il modello risultante ha un singolo materiale. Normal map, rugosità, metallo, trasparenze, nodi procedurali, UDIM, pesi e rig richiedono un passaggio dedicato. Le texture mancanti o già danneggiate sulla sorgente richiedono una copia integra. Una texture recuperata non ricostruisce le parti geometriche perse col Voxel Remesh. Per animare, finalizza prima la retopologia e poi prepara i materiali sul risultato.
 
@@ -40,6 +42,8 @@ Seleziona la mesh, porta il mouse nella vista 3D e premi **N → QuadraClean →
 **Vista pulita** spegne il reticolo della vista e la visualizzazione degli spigoli dell’oggetto attivo. In Edit Mode spegne temporaneamente tutte le sovrapposizioni, compresi i segni di selezione. In modalità Wireframe passa a Solid. Le impostazioni della vista possono essere salvate nel file, la memoria del pulsante di ripristino dura fino al cambio del file o alla disattivazione dell’estensione.
 
 ## Una copia su cui lavorare
+
+**Non saldare cuciture** è attivo per impostazione predefinita. In **Analizza bordi** e nella copia protegge una coppia di orli coincidenti se almeno uno è marcato con **Ctrl+E → Mark Seam**. Su un’importazione GLB i tagli delle UV potrebbero essere privi di questo segno. Controllali prima di saldare. Disattiva la protezione solo per riunire bordi marcati di proposito, poi ripeti **Analizza bordi**. Restano attivi gli altri filtri di compatibilità.
 
 1. In **Object Mode** scegli la mesh nell’Outliner. Se il modello contiene vari oggetti, lavora su uno alla volta. La copia statica incorpora la posa e i modificatori visibili. Rig, shape key e animazioni rimangono sulla sorgente.
 2. Lascia **Rispetta materiali** attivo e **Proteggi pieghe da (°)** a 55. Premi **Analizza bordi**. Le isole sono gruppi di geometria connessa, anche sullo stesso oggetto. Il conteggio a destra stima quante resteranno. Ripeti l’analisi dopo ogni modifica.

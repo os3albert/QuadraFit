@@ -1,6 +1,6 @@
-# QuadraFit 0.10 · Guida pratica
+# QuadraFit 0.11 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrafit-0.10.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrafit-0.11.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -17,6 +17,20 @@ Premi **Esci da patch e flussi**. Premi **Tab**, attiva la selezione facce con *
 ![Due fasce sullo stesso oggetto](docs/strips.png)
 
 La vista usa una copia temporanea della mesh di base. Esci dall’anteprima prima di modificare, salvare o esportare. La visualizzazione legge le facce esistenti. Per un personaggio controlla il percorso degli anelli attorno a occhi e bocca, le pieghe di gomiti e ginocchia e le deformazioni nelle pose effettive. Una patch colorata da sola non certifica la qualità per l’animazione.
+
+### Cuciture e flussi chiusi
+
+Vuoi controllare se una fila di quad gira intorno a una manica? In **Edit Mode** seleziona un quad tra due cuciture. Lascia attivo **Ferma flussi alle cuciture** e premi **Flussi del quad attivo**. Leggi il conteggio nel pannello a destra. Premi **Esci da patch e flussi**, disattiva l’opzione e ripeti sullo stesso quad.
+
+| Cuciture rispettate · 6 quad | Cuciture attraversate · 24 quad |
+| --- | --- |
+| [![Flusso rosso aperto fra due cuciture](docs/sleeve-panel.png)](docs/sleeve-panel.png) | [![Flusso rosso chiuso attorno alla manica](docs/sleeve-loop.png)](docs/sleeve-loop.png) |
+
+Nella manica di prova la fascia rossa prosegue sul retro nella seconda vista. Quella azzurra va da un orlo all’altro e rimane aperta con 18 quad. Il **quad bianco** entra una volta nel conteggio di ciascuna fascia. **Aperto** descrive il percorso evidenziato. Può bastare una cucitura per fermarlo anche su una superficie integra.
+
+- Per indicare un confine, in selezione spigoli usa **Ctrl+E → Mark Seam**. Il comando di anteprima legge questi segni anche quando forma le patch. Una discontinuità delle coordinate UV da sola non equivale a un segno manuale.
+- In **QuadraZone** lascia attivo **Rispetta cuciture UV** se gli orli sovrapposti devono restare separati con **Collega bordi coincidenti**. I vertici già condivisi rimangono condivisi. La copia estratta conserva le UV, le cuciture marcate, gli spigoli netti e le guide di flusso degli spigoli inclusi.
+- Per pulire la parte mantieni **Non saldare cuciture** in [QuadraClean](QUADRACLEAN.md#una-copia-su-cui-lavorare). Dopo una nuova retopologia verifica di nuovo i flussi. La ricostruzione cambia gli spigoli e può richiedere nuove marcature.
 
 ## Se QuadriFlow si blocca dopo la separazione
 
@@ -53,7 +67,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrazone-1.1.0.zip) e [QuadraFit 0.10](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrafit-0.10.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrazone-1.2.0.zip) e [QuadraFit 0.11](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrafit-0.11.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
@@ -69,7 +83,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 | --- | --- |
 | ![Selezione incompleta](docs/holes-before.png) | ![53 facce aggiunte](docs/holes-after.png) |
 
-**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.1. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
+**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.2. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
 
 - Durante **Seleziona con clic** o **Mappa densità** usa **H** per provare il riempimento, **Backspace** per annullarlo e **Invio** per confermare. Fuori dall’anteprima H mantiene la normale funzione di Blender e nasconde la selezione.
 - **Area foro max (%)** limita ogni zona rispetto all’area della selezione adiacente. Parti da **10**. Se una zona è troppo grande, aumenta gradualmente il limite e controlla anche il retro. Su un oggetto chiuso una zona piccola completamente circondata può anche essere un dettaglio voluto.

@@ -22,7 +22,7 @@ PALETTE = np.array(
 )
 
 
-def strips(mesh, width, seed=None):
+def strips(mesh, width, seed=None, respect_seams=True):
     """Transport a local grid frame across shared edges, stopping at sharp turns."""
     size = array(mesh.polygons, "loop_total")
     start = array(mesh.polygons, "loop_start")
@@ -31,7 +31,10 @@ def strips(mesh, width, seed=None):
     material = array(mesh.polygons, "material_index")
     owner = np.repeat(np.arange(len(size)), size)
     degree = np.bincount(ids, minlength=len(mesh.edges))
-    edge = np.flatnonzero((degree == 2) & ~array(mesh.edges, "use_edge_sharp", dtype=np.bool_))
+    protected = array(mesh.edges, "use_edge_sharp", dtype=np.bool_)
+    if respect_seams:
+        protected |= array(mesh.edges, "use_seam", dtype=np.bool_)
+    edge = np.flatnonzero((degree == 2) & ~protected)
     first = (degree.cumsum() - degree)[edge]
     order = ids.argsort()
     i, j = order[first], order[first + 1]
@@ -83,26 +86,34 @@ def strips(mesh, width, seed=None):
         rgb[members] = PALETTE[color]
         labels[members] = color
         patches += 1
-    counts = []
+    counts, closed = [], []
     if seed is not None:
         if not 0 <= seed < len(size) or size[seed] != 4:
             raise ValueError("Attiva una faccia a quattro lati")
         rgb[:, :3] *= 0.33
         for direction, color in enumerate(((1, 0.12, 0.02, 1), (0.04, 0.78, 1, 1))):
+            # A quad strip follows opposite edges. A closed circuit returns
+            # to its initial directed side. Do not walk it a second time.
             visited = set()
+            band = {seed}
+            circuit = False
             for side in (direction, direction + 2):
-                loop = start[seed] + side
+                initial = loop = start[seed] + side
                 while loop not in visited and twin[loop] >= 0:
                     visited.add(loop)
                     opposite = twin[loop]
                     f = owner[opposite]
-                    if f == seed:
-                        break
+                    band.add(f)
                     rgb[f] = color
                     loop = start[f] + (opposite - start[f] + 2) % 4
-            counts.append(len(visited))
+                if loop == initial and twin[initial] >= 0:
+                    circuit = True
+                    break
+            # The original public property excludes the active white quad.
+            counts.append(len(band) - 1)
+            closed.append(int(circuit))
         rgb[seed] = (1, 1, 1, 1)
-    return rgb[owner], patches, int((size != 4).sum()), counts
+    return rgb[owner], patches, int((size != 4).sum()), counts, closed
 
 
 class OBJECT_OT_qf_patches(bpy.types.Operator):
@@ -160,7 +171,10 @@ class OBJECT_OT_qf_patches(bpy.types.Operator):
             seed = active.index
             obj.update_from_editmode()
         try:
-            colors, n, other, counts = strips(obj.data, ctx.scene.quadrafit.patch_width, seed)
+            cfg = ctx.scene.quadrafit
+            colors, n, other, counts, closed = strips(
+                obj.data, cfg.patch_width, seed, cfg.patch_seams
+            )
         except ValueError as exc:
             self.report({"WARNING"}, str(exc))
             return {"CANCELLED"}
@@ -181,6 +195,7 @@ class OBJECT_OT_qf_patches(bpy.types.Operator):
             view["qf_nonquad"] = other
             if counts:
                 view["qf_strips"] = counts
+                view["qf_closed"] = closed
             view.show_wire = view.show_all_edges = True
             view.hide_render = True
             if space:

@@ -27,6 +27,11 @@ class OBJECT_OT_qc_texture(atlas.Bake, bpy.types.Operator):
 
 
 class QCSettings(atlas.Settings, bpy.types.PropertyGroup):
+    protect_seams: BoolProperty(
+        name="Non saldare cuciture",
+        default=True,
+        description="Tieni separati i bordi coincidenti se almeno un lato è segnato con Mark Seam",
+    )
     protect: BoolProperty(
         name="Rispetta materiali",
         default=True,
@@ -135,7 +140,7 @@ class OBJECT_OT_qc_inspect(bpy.types.Operator):
         evaluated = obj.evaluated_get(deps)
         try:
             mesh = evaluated.to_mesh()
-            _, info = inspect_mesh(mesh, cfg.protect, cfg.crease)
+            _, info = inspect_mesh(mesh, cfg.protect, cfg.crease, cfg.protect_seams)
             info.update(crease=cfg.crease, protect=cfg.protect)
             cfg.report = json.dumps(info)
             cfg.inspected = obj
@@ -215,7 +220,7 @@ def make_copy(ctx, src, cfg, redistribution):
         scale = np.asarray(src.matrix_world.to_scale(), dtype=float)
         if np.min(scale) < 1e-10:
             raise ValueError("Scala nulla. Controlla le trasformazioni")
-        labels, info = inspect_mesh(mesh, cfg.protect, cfg.crease)
+        labels, info = inspect_mesh(mesh, cfg.protect, cfg.crease, cfg.protect_seams)
         uv = {layer.name: read(layer.uv, "vector", 2, np.float32) for layer in mesh.uv_layers}
         mats = read(mesh.polygons, "material_index")
         out = bpy.data.objects.new(mesh.name, mesh)
@@ -386,6 +391,7 @@ class VIEW3D_PT_quadraclean(bpy.types.Panel):
             layout.label(text="Rig e modificatori restano alla fonte")
         atlas.draw(layout, obj, cfg, "object.qc_texture")
         layout.prop(cfg, "protect")
+        layout.prop(cfg, "protect_seams")
         layout.prop(cfg, "crease")
         layout.operator("object.qc_inspect", icon="VIEWZOOM")
         layout.operator("object.qc_copy", text="Salda e leviga", icon="AUTOMERGE_ON").relax = False

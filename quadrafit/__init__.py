@@ -67,6 +67,8 @@ class QFSettings(bpy.types.PropertyGroup):
     seed: IntProperty(name="Seed iniziale", default=0, min=0, max=100000)
     repair: BoolProperty(name="Ripara mesh sulla copia", default=True,
                          description="Separa spigoli con più di due facce e vertici condivisi tra superfici scollegate")
+    patch_seams: BoolProperty(name="Ferma flussi alle cuciture", default=True,
+        description="Tratta gli spigoli Mark Seam come confini delle patch e dei flussi nella vista")
     patch_width: IntProperty(name="Lato patch", default=6,min=2,max=32)
     safe_open: BoolProperty(name="Recupero parti aperte", default=True,
         description="Se il calcolo fallisce, riprova sulla parte intera senza simmetria e con controllo topologico")
@@ -342,7 +344,12 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         if obj and obj.type=="MESH" and obj.get("qf_view_src"):
             layout.operator("object.qf_patches",text="Esci da patch e flussi",icon="LOOP_BACK")
             layout.label(text=f"Patch {obj['qf_groups']} · Non quad {obj['qf_nonquad']}")
-            if obj.get("qf_strips"):
+            if obj.get("qf_closed") is not None:
+                for color, count, closed in zip(("Rosso", "Azzurro"), obj["qf_strips"], obj["qf_closed"]):
+                    state = "chiuso" if closed else "aperto"
+                    layout.label(text=f"{color} · {state} · {count + 1} quad")
+                layout.label(text="Quad bianco incluso")
+            elif obj.get("qf_strips"):
                 layout.label(text="Rosso e azzurro · flussi del quad")
             else:
                 layout.label(text="Grigio · facce non quad")
@@ -357,6 +364,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             return
         if obj and obj.type == 'MESH' and context.mode in {'EDIT_MESH', 'PAINT_WEIGHT'}:
             if context.mode == 'EDIT_MESH':
+                layout.prop(cfg, "patch_seams")
                 layout.operator("object.qf_patches",text="Flussi del quad attivo",icon="MESH_GRID")
                 if hasattr(getattr(context.scene, "quadrazone", None), "hole_percent"):
                     box = layout.box()
@@ -382,6 +390,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         row=layout.row(align=True)
         row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
         row.prop(cfg,"patch_width",text="Lato")
+        layout.prop(cfg, "patch_seams")
         ai.draw(layout, context)
         layout.label(text=f"{len(obj.data.polygons):,} facce di base", icon='MESH_DATA')
         if obj.get("qf_source"):

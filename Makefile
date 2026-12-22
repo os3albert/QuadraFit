@@ -6,16 +6,16 @@ FLAGS = -b --factory-startup --python-exit-code 1
 build:
 	mkdir -p dist
 	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrafit-0.10.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.11.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadrazone --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrazone-1.1.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrazone-1.2.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadraclean --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadraclean-1.1.0.zip
+	$(BLENDER) -b --command extension validate dist/quadraclean-1.2.0.zip
 
 	mkdir -p dist/quadratexture
 	cp quadratexture/__init__.py quadratexture/blender_manifest.toml quadraclean/atlas.py quadraclean/surface.py quadraclean/LICENSE dist/quadratexture/
 	$(BLENDER) -b --command extension build --source-dir dist/quadratexture --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadratexture-1.0.0.zip
+	$(BLENDER) -b --command extension validate dist/quadratexture-1.1.0.zip
 
 test:
 	$(BLENDER) $(FLAGS) -P tests/smoke.py
@@ -29,6 +29,7 @@ test:
 	$(BLENDER) $(FLAGS) -P tests/clean.py
 	$(BLENDER) $(FLAGS) -P tests/atlas.py
 	$(BLENDER) $(FLAGS) -P tests/recovery.py
+	$(BLENDER) $(FLAGS) -P tests/seams.py
 	$(BLENDER) $(FLAGS) -P tests/organic.py
 
 demo:
