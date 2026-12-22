@@ -6,7 +6,7 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 
-def cut(mesh, axis, repair=True, closed=True):
+def cut(mesh, axis, repair=True, closed=True, keep_grid=False):
     """Clip the normalized source once. Remember which border belongs to the cut."""
     bm = bmesh.new()
     try:
@@ -34,7 +34,8 @@ def cut(mesh, axis, repair=True, closed=True):
             # manifold test despite a valid edge fan. Collapse connected edges
             # only, never merge vertices from nearby disconnected sheets.
             bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=0.0002)
-            bmesh.ops.triangulate(bm, faces=list(bm.faces))
+            if not keep_grid or any(len(f.verts) != 4 for f in bm.faces):
+                bmesh.ops.triangulate(bm, faces=list(bm.faces))
             bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         edges = [e for e in bm.edges if e.is_boundary]
         if closed:
@@ -74,7 +75,7 @@ class Pairs:
         for v in list(bm.verts):
             if not v.link_faces:
                 continue
-            edge = v.is_boundary and cut and (tree is None or tree.find(v.co)[1])
+            edge = v.is_boundary and cut and (tree is None or abs(v.co[axis]) < 1e-6 or tree.find(v.co)[1])
             if edge:
                 if abs(v.co[axis]) > max(.0003, .7 * max(e.calc_length() for e in v.link_edges)):
                     raise ValueError("Bordo lontano dal piano. Per una parte aperta usa Asimmetrica o Recupero parti aperte")
@@ -108,14 +109,15 @@ class Pairs:
             w.co[self.axis] *= -1
         bm.normal_update()
 
-    def folds(self, bm):
-        """Check all four corners after constraining the seam and the pairs."""
-        import numpy as np
 
-        faces = np.array([[v.co[:] for v in f.verts] for f in bm.faces])
-        if faces.ndim != 3 or faces.shape[1] != 4:
-            raise ValueError("Il motore non ha prodotto quad regolari")
-        sides = faces - np.roll(faces, 1, axis=1)
-        turns = np.cross(sides, np.roll(sides, -1, axis=1))
-        dots = (turns * turns.sum(axis=1, keepdims=True)).sum(axis=2)
-        return int((dots <= 0).any(axis=1).sum())
+def count_folds(bm):
+    """Check all four corners after constraining the seam and the pairs."""
+    import numpy as np
+
+    faces = np.array([[v.co[:] for v in f.verts] for f in bm.faces])
+    if faces.ndim != 3 or faces.shape[1] != 4:
+        raise ValueError("Il motore non ha prodotto quad regolari")
+    sides = faces - np.roll(faces, 1, axis=1)
+    turns = np.cross(sides, np.roll(sides, -1, axis=1))
+    dots = (turns * turns.sum(axis=1, keepdims=True)).sum(axis=2)
+    return int((dots <= 0).any(axis=1).sum())

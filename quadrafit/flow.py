@@ -118,8 +118,12 @@ def fit(bm, surface, iterations):
 def generate(obj, result, target, surface, cfg, variant=0):
     # Optimize the coarse connectivity before inserting regular vertices.
     # An unpaired triangle produces 3 quads, a paired one contributes 2.
-    levels = 2 if target >= 2800 else 1
+    # On a bisected volume a very sparse first pass can bridge fingers.
+    half = cfg.get("half", False)
+    levels = 2 if target >= 2800 and not half else 1
     count = max(20, round(target/(2.22 * 4**(levels-1))))
+    if half:
+        count = max(20, round(target / (2.29 if not variant else 2.08)))
     if cfg.get("zone"):
         count = max(20,round(count*(.88,1,.78)[variant]))
     coarse = cage.simplify(obj, count, cfg)

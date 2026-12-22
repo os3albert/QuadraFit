@@ -1,10 +1,22 @@
-# QuadraFit 0.11 · Guida pratica
+# QuadraFit 0.12 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrafit-0.11.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrafit-0.12.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere più regolare la spaziatura dei punti usa [QuadraClean, estensione separata](QUADRACLEAN.md).
+
+## Flusso adattivo
+
+1. Seleziona la scultura in **Object Mode**. Apri **N → QuadraFit → Character**. Scegli il profilo prima della simmetria perché il profilo ripristina la modalità asimmetrica.
+2. Imposta il numero di quad. Scegli **Simmetria → X** e **Centro mesh** per un personaggio centrato fra i due estremi. Per una giacca con una sola tasca lascia **Asimmetrica**.
+3. Premi **Retopologia completa**. Gli anelli di una mesh già a quad, entro il 5% del budget, sono la prima griglia candidata. Se la qualità è insufficiente il calcolo può ricostruirli. Su una scultura triangolata la griglia viene generata da zero.
+4. Ispeziona **Patch e flussi**. Il pannello riporta la deviazione media delle file nei vertici regolari e quella sulla giunzione. Zero gradi indica due spigoli opposti allineati sul piano tangente. La deviazione esclude i poli e i bordi. Controlla anche gli incroci e la silhouette.
+5. Se le dita o il naso perdono dettaglio, apri **Densità e flusso**. **Densità originale** segue la concentrazione dei triangoli, **Curvatura** le variazioni della superficie in rapporto alla dimensione prevista dei quad. Il profilo Character porta entrambe a 0,85. Se la scultura è rumorosa riduci la prima. Dipingi le zone importanti per imporre una preferenza locale.
+
+![Comandi del pannello QuadraFit in Blender 5.2.2](docs/adaptive.png)
+
+La densità è una stima geometrica. Il sistema può concentrare vertici anche su una cucitura molto fitta. Dita già fuse, palpebre e contorno delle labbra richiedono un controllo ravvicinato. Per un anello anatomico preciso usa i tratti **Anelli** o una griglia di partenza con i loop voluti. Verifica la deformazione con il rig prima di animare.
 
 ## Patch e flussi
 
@@ -35,8 +47,8 @@ Nella manica di prova la fascia rossa prosegue sul retro nella seconda vista. Qu
 ## Se QuadriFlow si blocca dopo la separazione
 
 1. Nell’Outliner seleziona la parte estratta, per esempio *Giubbotto*. Se esiste già un risultato con suffisso *_Quad*, riparti dalla parte precedente per conservare i dettagli.
-2. In **N → QuadraFit** premi **Abiti aperti**. Il profilo prepara 4.000 quad, Flusso organico, Asimmetrica, UV, bordi aperti, controllo topologico e ricostruzione volumetrica disattivata. Verifica gli orli, aumenta il budget per dettagli piccoli.
-3. Premi **Retopologia completa**. Se vuoi tentare prima QuadriFlow, selezionalo dopo il profilo e lascia attivo **Recupero parti aperte**. Per una simmetria obbligatoria disattiva il recupero e controlla che il piano attraversi la parte nel punto giusto.
+2. In **N → QuadraFit** premi **Abiti**. Il profilo prepara 4.000 quad, Flusso organico, Asimmetrica, UV, bordi aperti, controllo topologico e ricostruzione volumetrica disattivata. Verifica gli orli, aumenta il budget per dettagli piccoli.
+3. Premi **Retopologia completa**. Il calcolo prova a recuperare le parti aperte in modalità asimmetrica. Una richiesta esplicita di simmetria nel nuovo flusso resta vincolante. Se il piano manca la parte, correggi il piano o scegli Asimmetrica.
 4. Se la texture mostra linee lungo le isole UV, usa [Ripristina texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh) sul risultato.
 
 | Messaggio | Interpretazione |
@@ -50,7 +62,7 @@ Il recupero è previsto sulle superfici aperte. Se anche il recupero fallisce, t
 | Modello | Punto di partenza |
 | --- | --- |
 | Corpo, mani, viso | Character per il calcolo generico. Tracciati e verifica in posa per i loop anatomici. |
-| Giacca e pantaloni | Abiti aperti. Separa le parti che devono muoversi indipendentemente. |
+| Giacca e pantaloni | Abiti. Separa le parti che devono muoversi indipendentemente. |
 | Foglie e petali | Foglie, 900 quad per elemento. Controlla le superfici sottili. Il volume può saldare foglie adiacenti. |
 | Strumenti, orologi e case | Solidi geometrici. Mantieni separati ingranaggi, lancette, infissi e pezzi mobili. Controlla fori e profili. |
 
@@ -58,7 +70,7 @@ Il recupero è previsto sulle superfici aperte. Se anche il recupero fallisce, t
 
 1. Usa Blender 4.3 o successivo. In **Edit → Preferences → Get Extensions**, apri il menu in alto a destra, scegli **Install from Disk** e seleziona lo ZIP ancora compresso. Su Mac, se Safari ha estratto il file, riscaricalo disabilitando l'apertura automatica dei file sicuri. Dopo un aggiornamento riavvia Blender e verifica che QuadraFit sia attivo.
 2. Per un file GLB usa **File → Import → glTF 2.0**. In **Object Mode** seleziona la mesh, porta il mouse nella vista 3D e premi **N → QuadraFit**. Se hai selezionato un oggetto vuoto, scegli la mesh figlia nell'Outliner.
-3. Per una scultura di personaggio senza generazione del rig premi **Character**. Lascia **Motore → Automatico**, **Simmetria → Asimmetrica**, **Ripara mesh sulla copia** e **Ricostruzione → Automatica**. Modifica **Quad desiderati** dopo aver applicato il profilo.
+3. Per una scultura di personaggio senza generazione del rig premi **Character**. Lascia **Simmetria → Asimmetrica**, **Ripara mesh sulla copia** e **Ricostruzione → Automatica**. Modifica **Quad desiderati** dopo aver applicato il profilo.
 4. Premi **Retopologia completa** una sola volta. Il calcolo usa un secondo processo locale di Blender. Segui la barra di stato. **Esc** interrompe il lavoro. La sorgente resta nella scena.
 5. Con il nuovo oggetto selezionato premi **Alterna reticolo e solido**. Osserva il profilo da più angoli, soprattutto mani, palpebre e contatti con gli abiti. Per rifare la prova seleziona di nuovo la sorgente nell'Outliner.
 6. Per impostazione iniziale il render usa la sorgente. **Alterna mesh nel render** cambia quale delle due mesh viene renderizzata. Controlla le icone della camera se hai creato più versioni. Per esportare solo la retopologia selezionala e usa **Selected Objects** nelle opzioni di esportazione.
@@ -67,15 +79,32 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrazone-1.2.0.zip) e [QuadraFit 0.11](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrafit-0.11.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrazone-1.3.0.zip) e [QuadraFit 0.12](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrafit-0.12.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
 1. Seleziona una mesh in posa di riposo. Apri **N → QuadraZone → Mappa densità**. Il rosso mostra le fasce fitte, il blu le superfici più rade. Il calcolo usa la mesh di base. Per una vista coerente disattiva temporaneamente le deformazioni visibili o lavora su una copia con modificatori applicati.
 2. Clicca sulla superficie liscia della coscia o al centro di un pannello della giacca. La selezione arancione segue la superficie anche dietro. Ruota la vista per controllarla. Premi **D** per nascondere la mappa e lasciare la selezione.
-3. Usa **Maiusc + clic** per aggiungere una tasca o una manica. **Ctrl + clic** sottrae una zona. Su Mac usa il tasto Control. Un clic semplice sostituisce la selezione. **Backspace** rimuove l'ultimo clic. **Esc** annulla l'anteprima.
-4. Premi **Invio** e correggi le facce in Edit Mode. Scrivi un nome, per esempio *Pantaloni*. **Estrai copia** crea un oggetto statico con materiali e mappe UV. **Estrai e retopologizza** crea anche una mesh a quad con Flusso organico, trasferimento della UV attiva e ricostruzione volumetrica disattivata. Il pulsante usa almeno quattro passi di rilassamento. Per scegliere un altro motore usa **Estrai copia**, poi apri QuadraFit.
+3. Con **Mantieni selezione** attivo clicca su altre zone per aggiungerle. **Ctrl + clic** sottrae una zona. Su Mac usa Control. **Backspace** annulla l’ultima modifica e **Esc** annulla l’anteprima. Disattiva **Mantieni selezione** per sostituire con clic e aggiungere con Maiusc.
+4. Premi **Invio** e correggi le facce in Edit Mode. Scrivi un nome, per esempio *Pantaloni*. **Estrai copia** crea un oggetto statico con materiali e mappe UV. **Estrai e retopologizza** crea anche una mesh a quad con Flusso organico, trasferimento della UV attiva e ricostruzione volumetrica disattivata. Il pulsante usa almeno quattro passi di rilassamento. Per regolare anche la simmetria usa **Estrai copia**, poi apri QuadraFit.
 5. Con **Torna al modello** riparti dalla sorgente per un altro capo. Le copie restano nell'Outliner, inizialmente escluse dal render. Se vuoi elaborarle insieme selezionale e attiva **Tutte le mesh selezionate** in QuadraFit. Il budget vale per ogni oggetto.
+
+### Continuare una selezione
+
+Con **Mantieni selezione** attivo, seleziona il davanti della giacca. Premi **Invio**. Resta in **Edit Mode**, modifica anche materiali, cuciture o collegamento dei bordi nel pannello e premi **Continua selezione**. Clicca sulla manica. Le facce della giacca restano selezionate. Premi **Invio** per confermare tutto.
+
+![Continua selezione su una griglia di 520 facce con 260 facce già selezionate](docs/resume.png)
+
+Durante l’anteprima puoi anche cambiare le impostazioni seguenti senza interrompere i clic. Agiscono sul prossimo clic. Se l’ultima zona è troppo estesa premi **Backspace**, correggi il valore e ripeti il clic.
+
+| Tasto | Effetto |
+| --- | --- |
+| + / − | Alza o abbassa la soglia di 0,03 |
+| [ / ] | Riduce o aumenta la piega minima di 5° |
+| ↑ / ↓ | Aumenta o riduce la chiusura delle interruzioni di una fila |
+| H | Include i buchi interni compatibili con le impostazioni attuali |
+
+In Edit Mode contano anche le facce selezionate manualmente. Se il modello è già tutto arancione, deseleziona le facce prima di iniziare. **Esc** ripristina la selezione precedente alla sessione e scarta le regolazioni da tastiera.
 
 ### Recuperare i buchi nella selezione
 
@@ -83,7 +112,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 | --- | --- |
 | ![Selezione incompleta](docs/holes-before.png) | ![53 facce aggiunte](docs/holes-after.png) |
 
-**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.2. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
+**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.3. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
 
 - Durante **Seleziona con clic** o **Mappa densità** usa **H** per provare il riempimento, **Backspace** per annullarlo e **Invio** per confermare. Fuori dall’anteprima H mantiene la normale funzione di Blender e nasconde la selezione.
 - **Area foro max (%)** limita ogni zona rispetto all’area della selezione adiacente. Parti da **10**. Se una zona è troppo grande, aumenta gradualmente il limite e controlla anche il retro. Su un oggetto chiuso una zona piccola completamente circondata può anche essere un dettaglio voluto.
@@ -99,7 +128,7 @@ Per conservare un’apertura intenzionale, per esempio un’asola, scegli **Chiu
 
 | Cosa osservi | Regolazione da provare |
 |---|---|
-| La zona oltrepassa l'orlo | Durante la selezione premi **−** per abbassare la soglia di 0,03. Dopo Esc aumenta **Chiudi interruzioni** da 3 a 4 e riprova. |
+| La zona oltrepassa l'orlo | Annulla l’ultimo clic con Backspace e premi **−** per abbassare la soglia di 0,03. Con ↑ aumenta **Chiudi interruzioni** da 3 a 4 e riprova. |
 | Il pannello si spezza in troppe parti | Premi **+** per alzare la soglia. Unisci i pezzi con Maiusc. Per ignorare le pieghe usa 180°. |
 | Vuoi solo la zona prima della fascia rossa | Porta **Chiudi interruzioni** a 0 e clicca nella parte blu. Con valori positivi le fasce vengono spartite tra le zone vicine. |
 | Il modello ha una densità uniforme | Usa materiali, pieghe oppure seleziona un anello chiuso di spigoli in Edit Mode e scegli **Ctrl + E → Mark Seam**. Lascia attivo **Rispetta cuciture UV**. |
@@ -114,16 +143,16 @@ La soglia è relativa alla distribuzione delle facce nell'oggetto. A 1 la barrie
 
 ![Due griglie reali da 600 quad. La zona verde contiene 171 vertici senza influenza e 181 con influenza massima](docs/density.svg)
 
-In questa prova il lato destro della griglia di ingresso è più fitto. Con QuadriFlow, un tentativo, otto passi di rilassamento e intensità 4, il quarto destro passa da 171 a 181 vertici senza cambiare il numero di quad. L'effetto è una preferenza del rilassamento e della scelta tra candidati. Dipende da forma, budget, bordi e qualità. Non introduce suddivisioni selettive a ogni fascia rossa. Con rilassamento zero manca lo spostamento dei punti. Il metodo Bipede FK segue il proprio schema di anelli.
+Nella prova storica della versione 0.11 il lato destro della griglia di ingresso è più fitto. Con QuadriFlow, un tentativo, otto passi di rilassamento e intensità 4, il quarto destro passa da 171 a 181 vertici senza cambiare il numero di quad. L'effetto è una preferenza del rilassamento e della scelta tra candidati. Dipende da forma, budget, bordi e qualità. Non introduce suddivisioni selettive a ogni fascia rossa. Con rilassamento zero manca lo spostamento dei punti. Il metodo Bipede FK segue il proprio schema di anelli.
 
 ## Simmetria X e smooth
 
 ![La metà positiva viene calcolata e riflessa con una sola fila di vertici sul piano](docs/mirror.svg)
 
-1. Per un corpo intero scegli **QuadriFlow → Simmetria X**. Guarda gli assi locali. La geometria della metà **+X** viene riflessa verso −X. Per preservare tasche diverse o una manica sola scegli **Asimmetrica**.
+1. Per un corpo intero scegli **Character → Simmetria → X**. Guarda gli assi locali. La geometria della metà **+X** viene riflessa verso −X. Per preservare tasche diverse o una manica sola scegli **Asimmetrica**.
 2. Scegli **Origine locale** se lo zero locale coincide con la linea centrale. Altrimenti prova **Centro mesh**, a metà degli estremi sull'asse scelto. Su una posa sbilanciata conviene posizionare manualmente l'origine. Anche Y e Z usano lo stesso metodo.
-3. Parti da due o tre tentativi e mantieni il controllo topologico. Il riquadro del risultato mostra le coppie. Se il calcolo fallisce, verifica aperture e sovrapposizioni, aumenta il budget o usa **Automatico** per consentire anche Gabbia. Le UV e i materiali vengono campionati sui due lati della sorgente.
-4. **Smooth geometrico → Automatico** aggiunge un modificatore Subdivision Surface Catmull-Clark di livello 1 ai risultati fino a 1.500 quad senza spigoli vivi. **Sempre** forza un livello anche sopra la soglia. **Disattivato** conserva la base. Il modificatore è reversibile e può arrotondare i bordi o ridurre il volume. Esamina la silhouette e attivalo solo se utile. Il conteggio e le misure riguardano la mesh di base. Un livello di suddivisione di una mesh di soli quad quadruplica le facce valutate. Il profilo Bipede FK usa i propri modificatori.
+3. Parti da due o tre tentativi e mantieni il controllo topologico. Il riquadro del risultato mostra le coppie. Se il calcolo fallisce, verifica aperture e sovrapposizioni, controlla il piano e aumenta il budget. Su un volume chiuso connesso attraversato dal piano, il controllo confronta prima la metà positiva e poi la sua copia riflessa. Se le aperture differiscono sui due lati, il pannello segnala la variazione della firma topologica. Le UV e i materiali vengono campionati sui due lati della sorgente.
+4. **Rifinitura e output → Smooth geometrico → Automatico** aggiunge un modificatore Subdivision Surface Catmull-Clark di livello 1 ai risultati fino a 1.500 quad senza spigoli vivi. **Sempre** forza un livello anche sopra la soglia. **Disattivato** conserva la base. Il modificatore è reversibile e può arrotondare i bordi o ridurre il volume. Esamina la silhouette e attivalo solo se utile. Il conteggio e le misure riguardano la mesh di base. Un livello di suddivisione di una mesh di soli quad quadruplica le facce valutate. Il profilo Bipede FK usa i propri modificatori.
 
 ## Ricostruire una parte da una foto
 
@@ -161,17 +190,17 @@ Per vestiti separati, mani sovrapposte, proporzioni insolite o soggetti in posa,
 
 | Profilo | Obiettivo per oggetto | Impostazioni | Quando usarlo |
 | --- | ---: | --- | --- |
-| **Ottimale** | 6.000 quad | 2 tentativi, 3 passi, volume automatico | Prima prova, oggetti misti e sculture generiche |
-| **Character** | 16.000 quad | 2 tentativi, 4 passi, curvatura 0,35, UV e pesi | Personaggi e superfici morbide con dettagli irregolari |
-| **Solidi geometrici** | 4.000 quad | 3 tentativi, spigoli vivi, nessun rilassamento, volume disattivato | Spigoli netti, pannelli e fori da mantenere |
+| **Ottimale** | 6.000 quad | 2 tentativi, 6 passi, volume automatico | Prima prova, oggetti misti e sculture generiche |
+| **Character** | 16.000 quad | 2 tentativi, 8 passi, densità e curvatura 0,85, UV e pesi | Personaggi e superfici morbide con dettagli irregolari |
+| **Solidi** | 4.000 quad | 3 tentativi, spigoli vivi, nessun rilassamento, volume disattivato | Spigoli netti, pannelli e fori da mantenere |
 
-I profili attivano materiali, contorni aperti, riparazione e controllo topologico. Il target è indicativo. Il numero di tentativi riguarda i motori che provano più varianti. **Regolazioni rapide** modifica solo alcuni parametri del profilo attivo.
+I profili attivano materiali, contorni aperti, riparazione e controllo topologico. Il target è indicativo. Il numero di tentativi regola le varianti interne. Il calcolo può fermarsi prima se la griglia soddisfa i controlli. Trovi la riparazione e la ricostruzione in **Superficie e contorni**. Per Character, se serve una ricostruzione volumetrica, si parte da 296 voxel sul lato maggiore.
 
 ## Animare un personaggio con Bipede FK
 
 **Quando usarlo.** È pensato per un bipede stilizzato in posa A con braccia distanti dal busto, gambe e mani riconoscibili e dita lunghe unite. Usa una singola mesh a figura intera. Controlla gli assi locali dell'oggetto. Z punta in alto e il viso guarda verso −Y. Se necessario, orienta il personaggio e applica rotazione e scala su una copia con **Ctrl+A → Rotation & Scale**.
 
-1. Seleziona la scultura in **Object Mode**. Premi **N → QuadraFit → Animazione · Bipede FK**. Per un modello con mani a manopola prive di pollice, disattiva **Pollici separati**.
+1. Seleziona la scultura in **Object Mode**. Premi **N → QuadraFit → Rig automatico → Bipede FK**. Per un modello con mani a manopola prive di pollice, disattiva **Pollici separati**.
 2. Premi **Retopologia completa**. Il profilo imposta un budget di 14.500 quad. Il motore seleziona un livello discreto in funzione del target. Le diramazioni dei pollici cambiano il totale. Durante la creazione del rig Blender può fermarsi per alcuni secondi.
 3. Il pannello riporta otto prove. Un segno di spunta indica che per quella posa i controlli geometrici sono passati. Le percentuali misurano il minimo e il massimo delle lunghezze degli spigoli rispetto al riposo. Per esempio 60%–140% indica una compressione e un allungamento massimi del 40%. Gli avvisi segnalano incroci tra facce separate, quad concavi o spigoli fuori dall'intervallo 50–150%.
 4. Premi **Seleziona anelli anatomici** per controllare occhi, bocca, gomiti, polsi e ginocchia in Edit Mode. Premi **Tab** per tornare alla mesh. Se gli anelli del volto sono fuori centro, seleziona la sorgente e ritocca **Riferimenti del volto** prima di ricalcolare. Il mento usa la scala normalizzata da −1 ai piedi a +1 in cima alla testa. Zero attiva la stima. Altezza occhi e bocca usano il riferimento del volto prima dell'adattamento, con mento a 0,45 e sommità a 1.
@@ -191,14 +220,14 @@ Uno spigolo condiviso da più facce è un possibile difetto. Anche un punto isol
 - **Seleziona difetti** evidenzia i problemi visibili sulla mesh di base. Premi Tab per tornare in Object Mode. Una selezione vuota è possibile se il difetto nasce durante il calcolo o dopo un modificatore.
 - Con **Ripara mesh sulla copia** attivo, QuadraFit corregge la copia e ripulisce anche i risultati intermedi prima del controllo. Il pannello mostra gli interventi sulla soluzione scelta.
 - **GLB spezzato in molte parti**. Prova Character con ricostruzione automatica. Molte cuciture coincidenti possono dividere una superficie apparentemente continua. Se il modello è una scultura solida e il riconoscimento automatico non interviene, prova **Volume**.
-- **Lamine, abiti separati o fori intenzionali**. Scegli **Disattivata** e prova **Gabbia** o **QuadriFlow**. La ricostruzione volumetrica può saldare parti vicine, chiudere aperture ed eliminare dettagli interni. Per parti indipendenti conviene elaborare oggetti distinti.
+- **Lamine, abiti separati o fori intenzionali**. Scegli il profilo **Abiti** o **Foglie** e lascia la ricostruzione disattivata. La ricostruzione volumetrica può saldare parti vicine, chiudere aperture ed eliminare dettagli interni. Per parti indipendenti conviene elaborare oggetti distinti.
 - **Dita fuse o pieghe sparite**. In Volume prova **Risoluzione volume** 384 e aumenta il budget di quad. Zero sceglie la risoluzione in automatico. Un valore maggiore richiede più tempo e memoria. Controlla il risultato anche sul retro.
 
 Il controllo topologico confronta componenti, caratteristica di Eulero e contorni con la superficie di lavoro riparata. Quando appare **Volume ricostruito**, il riferimento è già il volume. Verifica la variazione delle componenti mostrata nel pannello prima di approvarlo.
 
 ## Flusso e asimmetria
 
-**Automatico** sceglie tra le soluzioni compatibili. **Flusso organico** lavora indipendentemente da QuadriFlow. Abbina triangoli, crea una griglia di quad e la adatta alla superficie. Sceglilo direttamente per una scultura ramificata senza vincolo di simmetria. Per una forma allungata e chiusa prova **Sezioni**. Per imporre simmetria scegli Automatico e l'asse locale desiderato.
+Il comando **Retopologia completa** valuta le griglie compatibili e applica il flusso adattivo. Il profilo sceglie i parametri iniziali. Non serve selezionare un motore.
 
 In **Asimmetrica** i due lati restano indipendenti. Se hai già un modificatore Mirror attivo, la geometria valutata ne include l'effetto. In **Densità e flusso** seleziona l'asse locale e sposta **Densità laterale** verso il lato da dettagliare. Per esempio, +0,6 su X favorisce la parte con X positivo rispetto all'origine.
 

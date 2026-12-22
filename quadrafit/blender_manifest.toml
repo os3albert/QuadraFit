@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "quadrafit"
-version = "0.11.0"
+version = "0.12.0"
 name = "QuadraFit"
 tagline = "Draw surface loops or automatically retopologize a full mesh"
 maintainer = "QuadraFit contributors"

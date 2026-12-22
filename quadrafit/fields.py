@@ -127,23 +127,60 @@ class Surface:
         lo, hi = np.percentile(signal[count>0], [10, 95])
         field = np.zeros(len(self.points))
         field[self.tris] = np.clip((signal[tri]-lo)/max(hi-lo, np.log(2)), 0, 1)
-        if self.controls is None:
-            self.controls = np.zeros((len(self.points), 2))
-        self.controls[:, 0] = np.maximum(self.controls[:, 0], strength * field)
+        # Round-off in uniform grids is not a feature.
+        if field.max() > .015:
+            if self.controls is None:
+                self.controls = np.zeros((len(self.points), 2))
+            self.controls[:, 0] = np.maximum(self.controls[:, 0], strength * field)
 
     def add_curvature(self, strength):
-        # Variation of adjacent face normals, accumulated at each source vertex.
+        # Normal variation per unit length, measured over one target quad.
+        # A finely tessellated finger must not look flatter than a coarse arm.
         a, b, c = self.points[self.tris].transpose(1, 0, 2)
         normals = np.cross(b-a, c-a)
-        normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-15)
-        sums = np.zeros_like(self.points)
-        for corner in self.tris.T:
-            np.add.at(sums, corner, normals)
-        counts = np.bincount(self.tris.ravel(), minlength=len(sums))
-        curvature = np.sqrt(np.clip(1 - np.linalg.norm(sums, axis=1) / counts.clip(1), 0, 1))
+        area = np.linalg.norm(normals, axis=1)
+        normals /= np.maximum(area[:, None], 1e-15)
+        ids = self.tris.ravel()
+        count = np.bincount(ids, minlength=len(self.points)).clip(1)
+        summed = np.column_stack([np.bincount(ids, np.repeat(axis, 3), minlength=len(count))
+                                  for axis in normals.T])
+        turn = np.sqrt(np.clip(1 - np.linalg.norm(summed, axis=1) / count, 0, 1))
+        scale = np.bincount(ids, np.repeat(area, 3), minlength=len(count)) / count
+        span = np.sqrt(.5 * area.sum() / self.cfg["target"])
+        relative = np.clip(span / np.sqrt(scale.clip(1e-16)), .5, 6)
+        signal = np.clip(turn * relative * 4, 0, 1)
+        signal[count <= 1] = 0
+        # Blur across faces, not nearby but disconnected layers.
+        for _ in range(2):
+            values = np.repeat(signal[self.tris].mean(axis=1), 3)
+            signal = .5 * (signal + np.bincount(ids, values, minlength=len(count)) / count)
+        if signal.max() > .005:
+            if self.controls is None:
+                self.controls = np.zeros((len(count), 2))
+            self.controls[:, 0] = np.maximum(self.controls[:, 0], signal * strength)
+
+    def samples(self, coords):
+        """Batched interpolation. Keep the two sides' strongest controls."""
         if self.controls is None:
-            self.controls = np.zeros((len(sums), 2))
-        self.controls[:, 0] = np.maximum(self.controls[:, 0], np.minimum(1, curvature * 4) * strength)
+            return np.zeros((len(coords), 2))
+        def evaluate(points):
+            hits = [self.map.find_nearest(p) for p in points]
+            q = np.array([hit[0][:] for hit in hits])
+            tri = self.tris[[hit[2] for hit in hits]]
+            a, b, c = self.points[tri].transpose(1, 0, 2)
+            n = np.cross(b-a, c-a)
+            n /= np.maximum((n*n).sum(axis=1, keepdims=True), 1e-30)
+            x = (n*np.cross(q-a, c-a)).sum(axis=1)
+            y = (n*np.cross(b-a, q-a)).sum(axis=1)
+            weights = np.column_stack((1-x-y, x, y)).clip(0, 1)
+            weights /= weights.sum(axis=1, keepdims=True)
+            return np.einsum("ni,nij->nj", weights, self.controls[tri])
+        result = evaluate(coords)
+        if self.axis >= 0:
+            reflected = coords.copy()
+            reflected[:, self.axis] *= -1
+            result = np.maximum(result, evaluate(reflected))
+        return result
 
     def make_guides(self, lines):
         self.segments = []

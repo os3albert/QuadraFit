@@ -44,7 +44,7 @@ class QFSettings(bpy.types.PropertyGroup):
     smoothing: IntProperty(name="Rilassa file libere", min=0, max=20, default=3)
     paint: BoolProperty(name="Usa zone dipinte", default=True)
     guides: BoolProperty(name="Usa spigoli guida", default=True)
-    source_density: FloatProperty(name="Densità originale", default=0, min=0, max=1,
+    source_density: FloatProperty(name="Densità originale", default=.55, min=0, max=1,
         description="Avvicina i quad nelle zone fitte della sorgente durante il rilassamento")
     smooth_preview: EnumProperty(name="Smooth geometrico", default="AUTO", items=[
         ("AUTO", "Automatico", "Un livello Catmull-Clark reversibile fino a 1500 quad senza spigoli vivi"),
@@ -53,16 +53,16 @@ class QFSettings(bpy.types.PropertyGroup):
     plane: EnumProperty(name="Piano", default="ORIGIN", items=[
         ("ORIGIN","Origine locale","Usa lo zero dell'asse locale"),
         ("CENTER","Centro mesh","Usa il centro dei limiti locali della mesh")])
-    curvature: FloatProperty(name="Curvatura", min=0, max=1, default=0,
+    curvature: FloatProperty(name="Curvatura", min=0, max=1, default=.55,
                              description="Aumenta la densità dove le normali cambiano direzione")
     gain: FloatProperty(name="Intensità densità", min=0, max=5, default=2)
     pull: FloatProperty(name="Attrazione guide", min=0, max=1, default=0.8)
     weights: BoolProperty(name="Trasferisci gruppi e pesi", default=False)
     uv: BoolProperty(name="Trasferisci UV attiva", default=False)
     target: IntProperty(name="Quad desiderati", default=4000, min=10, max=200000)
-    attempts: IntProperty(name="Tentativi", default=3, min=1, max=8,
+    attempts: IntProperty(name="Tentativi", default=2, min=1, max=8,
                           description="Confronta più seed e corregge il numero richiesto a ogni passaggio")
-    steps: IntProperty(name="Rilassamento", default=2, min=0, max=10,
+    steps: IntProperty(name="Rilassamento", default=6, min=0, max=20,
                        description="Iterazioni di rilassamento tangenziale e riproiezione sulla superficie")
     seed: IntProperty(name="Seed iniziale", default=0, min=0, max=100000)
     repair: BoolProperty(name="Ripara mesh sulla copia", default=True,
@@ -270,6 +270,8 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                     tests = json.loads(context.object["qf_pose_report"])
                     failed = sum(bool(t["hits"] or t["concave"] or t["extreme"]) for t in tests)
                     self.report({'WARNING'} if failed else {'INFO'}, f"Bipede FK · {failed} pose da verificare su {len(tests)}")
+                if stats.get("before_mirror"):
+                    self.report({'WARNING'}, "Fori diversi sui due lati · Riprodotta la metà positiva")
                 if stats["changed"]:
                     label = "Bipede a guscio unico" if stats.get("rings") else "Controlla fori e componenti"
                     self.report({'WARNING'}, f"{source.name} · {label}")
@@ -387,11 +389,6 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         if not obj or obj.type != 'MESH' or context.mode != 'OBJECT':
             layout.label(text="Seleziona una mesh in Object Mode")
             return
-        row=layout.row(align=True)
-        row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
-        row.prop(cfg,"patch_width",text="Lato")
-        layout.prop(cfg, "patch_seams")
-        ai.draw(layout, context)
         layout.label(text=f"{len(obj.data.polygons):,} facce di base", icon='MESH_DATA')
         if obj.get("qf_source"):
             box = layout.box()
@@ -402,33 +399,22 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 box.operator("object.qf_edit_strokes")
                 box.operator("object.qf_inspect")
         box = layout.box()
-        box.label(text="Profili pronti")
+        box.label(text="QuadraFit · Flusso adattivo")
         row = box.row(align=True)
         row.operator("object.qf_preset", text="Ottimale").mode = "OPTIMAL"
         row.operator("object.qf_preset", text="Character").mode = "CHARACTER"
-        box.operator("object.qf_preset", text="Solidi geometrici").mode = "SOLID"
         row = box.row(align=True)
-        row.operator("object.qf_preset", text="Abiti aperti").mode = "PANEL"
+        row.operator("object.qf_preset", text="Solidi").mode = "SOLID"
+        row.operator("object.qf_preset", text="Abiti").mode = "PANEL"
         row.operator("object.qf_preset", text="Foglie").mode = "LEAF"
-        box.operator("object.qf_preset", text="Animazione · Bipede FK", icon='ARMATURE_DATA').mode = "BIPED"
         layout.prop(cfg, "target")
-        layout.prop(cfg, "method")
         if cfg.method != "BIPED":
             layout.prop(cfg, "mirror")
             if cfg.mirror != "NONE":
                 layout.prop(cfg, "plane")
                 layout.label(text=f"Metà +{cfg.mirror.upper()} riflessa sul lato negativo", icon='INFO')
-            layout.prop(cfg, "source_density", slider=True)
-            if cfg.source_density and not cfg.steps:
-                layout.label(text="Aumenta Rilassamento per la densità", icon='INFO')
-            layout.prop(cfg, "smooth_preview")
-        layout.prop(cfg, "repair")
-        if cfg.method not in {"BIPED", "LOFT"}:
-            layout.prop(cfg, "safe_open")
-        if cfg.repair and cfg.method != "BIPED":
-            layout.prop(cfg, "cap_mode")
-            if cfg.cap_mode == "ON" or (cfg.cap_mode == "ZONE" and obj.get("qz_source")):
-                layout.prop(cfg, "cap_size")
+            if not cfg.steps and (cfg.source_density or cfg.curvature):
+                layout.label(text="Rilassamento a zero", icon='INFO')
         if cfg.method == 'BIPED':
             box = layout.box()
             box.label(text="Posa A · Z su · fronte −Y", icon='INFO')
@@ -444,17 +430,14 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             if body:
                 for key in ("chin","eye_spacing","eye_height","lip_height"):
                     body.prop(cfg, key)
-        else:
-            layout.prop(cfg, "rebuild")
-        if cfg.method != 'BIPED' and cfg.rebuild != 'OFF':
-            if cfg.rebuild == 'VOLUME':
-                layout.label(text="Può unire parti e chiudere fori", icon='ERROR')
-            layout.prop(cfg, "resolution")
         if cfg.batch or len(context.selected_objects) > 1:
             layout.prop(cfg, "batch")
         action = layout.row()
         action.scale_y = 1.6
         action.operator("object.quadrafit", icon='MOD_REMESH')
+        row = layout.row(align=True)
+        row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
+        row.prop(cfg,"patch_width",text="Lato")
         if obj.get("qf_rig"):
             box = layout.box()
             box.operator("object.qf_pose_check", icon='POSE_HLT')
@@ -470,7 +453,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     if issue:
                         box.label(text=f"{row['hits']} incroci · {row['concave']} concavi")
                         box.label(text=f"{row['extreme']} spigoli oltre soglia")
-        header, body = layout.panel("quadrafit_draw", default_closed=False)
+        header, body = layout.panel("quadrafit_draw", default_closed=True)
         header.label(text="Retopologia a mano libera")
         if body:
             body.prop(cfg, "stroke_mode")
@@ -479,18 +462,11 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             body.operator("view3d.qf_draw", icon='GREASEPENCIL')
             body.label(text="2+ tratti · Invio crea · Esc annulla")
         if cfg.method != "BIPED":
-            header, body = layout.panel("quadrafit_tuning", default_closed=True)
-            header.label(text="Regolazioni rapide")
-            if body:
-                row = body.grid_flow(columns=2, even_columns=True, align=True)
-                for mode, name in (("FAST","Bozza"), ("ART","Organico"), ("HARD","Meccanico"), ("RIG","Animazione")):
-                    row.operator("object.qf_preset", text=name).mode = mode
-            for key in ("attempts", "sharp", "boundary", "strict"):
-                layout.prop(cfg, key)
-            layout.operator("object.qf_defects", icon='VIEWZOOM')
             header, body = layout.panel("quadrafit_flow", default_closed=True)
             header.label(text="Densità e flusso")
             if body:
+                body.prop(cfg, "source_density", slider=True)
+                body.prop(cfg, "patch_seams")
                 if cfg.mirror == "NONE":
                     body.prop(cfg, "bias_axis", expand=True)
                     body.prop(cfg, "bias", slider=True)
@@ -508,18 +484,46 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 body.prop(cfg, "pull", slider=True)
                 if not cfg.steps:
                     body.label(text="Rilassamento disattivato", icon='INFO')
+            header, body = layout.panel("qf_repair", default_closed=True)
+            header.label(text="Superficie e contorni")
+            if body:
+                for key in ("sharp", "boundary", "strict", "repair"):
+                    body.prop(cfg, key)
+                if cfg.mirror == "NONE":
+                    body.prop(cfg, "safe_open")
+                if cfg.repair:
+                    body.prop(cfg, "cap_mode")
+                    if cfg.cap_mode == "ON" or (cfg.cap_mode == "ZONE" and obj.get("qz_source")):
+                        body.prop(cfg, "cap_size")
+                body.prop(cfg, "rebuild")
+                if cfg.rebuild != "OFF":
+                    if cfg.rebuild == "VOLUME":
+                        body.label(text="Può unire parti e chiudere fori", icon='ERROR')
+                    body.prop(cfg, "resolution")
+                body.operator("object.qf_defects", icon="VIEWZOOM")
         header, body = layout.panel("quadrafit_settings", default_closed=True)
         header.label(text="Rifinitura e output")
         if body:
-            for key in ("steps", "seed", "materials", "uv", "weights", "hide", "wire"):
+            for key in ("smooth_preview", "steps", "attempts", "seed", "materials", "uv", "weights", "hide", "wire"):
                 if cfg.method != "BIPED" or key in ("materials","uv","hide","wire"):
                     body.prop(cfg, key)
+        header, body = layout.panel("qf_fk", default_closed=True)
+        header.label(text="Rig automatico")
+        if body:
+            body.operator("object.qf_preset", text="Bipede FK", icon='ARMATURE_DATA').mode = "BIPED"
+            body.label(text="Ottimale per tornare alla mesh")
+        ai.draw(layout, context)
         if obj.get("quadrafit_stats"):
             try:
                 report = json.loads(obj["quadrafit_stats"])
                 stats = report["best"]
                 box = layout.box()
-                box.label(text=stats.get("method", "Risultato alla creazione"))
+                if "flow_angle" in stats:
+                    box.label(text=f"Deviazione file · {stats['flow_angle']:.1f}°")
+                if "seam_angle" in stats:
+                    box.label(text=f"Giunzione · {stats['seam_angle']:.1f}°")
+                if stats.get("before_mirror"):
+                    box.label(text="Fori riflessi dal lato positivo", icon='INFO')
                 if stats.get("retry"):
                     box.label(text="Recupero · Asimmetrica", icon='INFO')
                     box.label(text="Contorni verificati")

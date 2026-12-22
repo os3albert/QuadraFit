@@ -88,8 +88,8 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
         cfg = context.scene.quadrafit
         presets = {
             "BIPED": (14500, 1, 0, 0., False, False),
-            "OPTIMAL": (6000, 2, 3, 0.0, False, False),
-            "CHARACTER": (16000, 2, 4, 0.35, False, True),
+            "OPTIMAL": (6000, 2, 6, 0.55, False, False),
+            "CHARACTER": (16000, 2, 8, 0.85, False, True),
             "SOLID": (4000, 3, 0, 0.0, True, False),
             "PANEL": (4000, 3, 4, .15, False, False),
             "LEAF": (900, 2, 3, .2, False, False),
@@ -100,7 +100,9 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
             cfg.mirror = 'NONE'
             cfg.repair = cfg.boundary = cfg.strict = True
             cfg.rebuild = 'OFF' if cfg.sharp else 'AUTO'
-            cfg.resolution = 0
+            cfg.resolution = 296 if self.mode == "CHARACTER" else 0
+            cfg.source_density = {"CHARACTER": .85, "OPTIMAL": .55}.get(self.mode, 0.)
+            cfg.smooth_preview = "AUTO"
             cfg.paint = cfg.guides = cfg.materials = True
             cfg.uv = self.mode in {"CHARACTER","BIPED"}
             cfg.cap_mode = "ZONE"

@@ -11,6 +11,11 @@ from .regions import Graph
 
 
 class QZSettings(bpy.types.PropertyGroup):
+    accumulate: BoolProperty(
+        name="Mantieni selezione",
+        default=True,
+        description="Aggiungi ogni clic alle facce esistenti, anche dopo aver cambiato le impostazioni",
+    )
     threshold: FloatProperty(
         name="Soglia densità",
         default=0.68,
@@ -232,7 +237,8 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                 if self.obj.mode == "EDIT"
                 else np.zeros(len(lengths), bool)
             )
-            self.original = self.mask.copy()
+            self.angle, self.gap = cfg.angle, cfg.gap
+            self.accumulate = cfg.accumulate
             self.actions = []
             self.batch = None
             self.update(ctx)
@@ -246,26 +252,30 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
 
+    def commit_mask(self, mask):
+        # Store *faces*, not seeds. Repartitioning must never replay old clicks.
+        mask = mask & ~self.hidden
+        if not np.array_equal(mask, self.mask):
+            self.actions.append(np.packbits(self.mask))
+            self.mask = mask
+
+    def undo_mask(self):
+        if self.actions:
+            self.mask = np.unpackbits(self.actions.pop(), count=len(self.mask)).view(bool)
+
+    def click(self, seed, remove, add):
+        zone = (self.labels == self.labels[seed]) & self.core
+        if remove:
+            self.commit_mask(self.mask & ~zone)
+        elif add or self.accumulate:
+            self.commit_mask(self.mask | zone)
+        else:
+            self.commit_mask(zone)
+
     def update(self, ctx):
         import gpu
         from gpu_extras.batch import batch_for_shader
 
-        self.mask = self.original.copy()
-        for seed, action in self.actions:
-            if action == "FILL":
-                cfg = ctx.scene.quadrazone
-                self.mask |= self.graph.enclosed(self.mask, cfg.hole_percent, cfg.materials)[0]
-                continue
-            if not self.core[seed]:
-                continue
-            zone = (self.labels == self.labels[seed]) & self.core
-            if action == "ADD":
-                self.mask |= zone
-            elif action == "REMOVE":
-                self.mask &= ~zone
-            else:
-                self.mask = zone
-        self.mask &= ~self.hidden
         count = int(self.mask.sum())
         self.batch = None
         if self.heat or count:
@@ -282,8 +292,15 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                 "TRIS",
                 {"pos": self.xyz[self.tris[keep].ravel()], "color": np.repeat(colors, 3, axis=0)},
             )
+        self.status(ctx, count)
+
+    def status(self, ctx, count=None):
+        if count is None:
+            count = int(self.mask.sum())
+        mode = "aggiunge" if self.accumulate else "sostituisce"
         ctx.workspace.status_text_set(
-            f"{count:,} facce · Soglia {self.threshold:.2f} · Clic sostituisce · Maiusc aggiunge · Ctrl toglie · +/− soglia · H buchi · D mappa · Invio conferma · Esc"
+            f"{count:,} facce · Clic {mode} · Ctrl toglie · +/− soglia {self.threshold:.2f} · "
+            f"[ ] piega {self.angle:g}° · ↑↓ chiusura {self.gap} · H buchi · D mappa · Invio conferma · Esc"
         )
         self.area.tag_redraw()
 
@@ -326,24 +343,34 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                 self.cancel(ctx)
                 if ctx.object != self.obj or len(self.obj.data.polygons) != len(self.mask):
                     raise ValueError("Oggetto cambiato. Ripeti la selezione")
-                ctx.scene.quadrazone.threshold = self.threshold
                 select(self.obj, self.mask)
+                cfg = ctx.scene.quadrazone
+                cfg.threshold, cfg.angle, cfg.gap = self.threshold, self.angle, self.gap
                 return {"FINISHED"}
             if event.type == "D":
                 self.heat = not self.heat
             elif event.type == "H":
                 if self.mask.any():
-                    self.actions.append((None, "FILL"))
+                    cfg = ctx.scene.quadrazone
+                    holes = self.graph.enclosed(self.mask, cfg.hole_percent, cfg.materials)[0]
+                    self.commit_mask(self.mask | holes)
             elif event.type == "BACK_SPACE":
-                if self.actions:
-                    self.actions.pop()
-            elif event.type in {"PLUS", "EQUAL", "NUMPAD_PLUS", "MINUS", "NUMPAD_MINUS"}:
-                cfg = ctx.scene.quadrazone
-                t = round(
-                    min(1, max(0, self.threshold + (-0.03 if "MINUS" in event.type else 0.03))), 2
+                self.undo_mask()
+            elif event.type in {"PLUS", "EQUAL", "NUMPAD_PLUS", "MINUS", "NUMPAD_MINUS",
+                                "LEFT_BRACKET", "RIGHT_BRACKET", "UP_ARROW", "DOWN_ARROW"}:
+                key = event.type
+                if key in {"LEFT_BRACKET", "RIGHT_BRACKET"}:
+                    self.angle = min(180, max(1, self.angle + (5 if key == "RIGHT_BRACKET" else -5)))
+                elif key in {"UP_ARROW", "DOWN_ARROW"}:
+                    self.gap = min(8, max(0, self.gap + (1 if key == "UP_ARROW" else -1)))
+                else:
+                    self.threshold = round(min(1, max(0, self.threshold + (-0.03 if "MINUS" in key else 0.03))), 2)
+                self.labels, self.core = self.graph.partition(
+                    self.threshold, self.angle, self.gap, ctx.scene.quadrazone.materials
                 )
-                self.labels, self.core = self.graph.partition(t, cfg.angle, cfg.gap, cfg.materials)
-                self.threshold = t
+                # Only thresholds for the next pick changed. Reuse the GPU overlay.
+                self.status(ctx)
+                return {"RUNNING_MODAL"}
             elif event.type == "LEFTMOUSE":
                 r = self.region
                 xy = (event.mouse_x - r.x, event.mouse_y - r.y)
@@ -365,9 +392,7 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                         "Clic sul bordo denso. Aumenta la soglia o scegli una zona liscia",
                     )
                     return {"RUNNING_MODAL"}
-                self.actions.append(
-                    (seed, "REMOVE" if event.ctrl else "ADD" if event.shift else "SET")
-                )
+                self.click(seed, event.ctrl, event.shift)
             else:
                 return {"RUNNING_MODAL"}
             self.update(ctx)
@@ -511,6 +536,7 @@ class VIEW3D_PT_qz(bpy.types.Panel):
             lay.label(text="Seleziona una sola mesh")
             return
         cfg = ctx.scene.quadrazone
+        lay.prop(cfg, "accumulate")
         lay.prop(cfg, "threshold", slider=True)
         lay.prop(cfg, "angle")
         lay.prop(cfg, "gap")
@@ -519,11 +545,13 @@ class VIEW3D_PT_qz(bpy.types.Panel):
         lay.prop(cfg, "seams")
         if obj.modifiers or obj.data.shape_keys:
             lay.label(text="Selezione sulla mesh di base", icon="INFO")
+        resume = cfg.accumulate and obj.mode == "EDIT" and obj.data.total_face_sel
         lay.operator(
-            "object.qz_pick", text="Seleziona con clic", icon="RESTRICT_SELECT_OFF"
+            "object.qz_pick", text="Continua selezione" if resume else "Seleziona con clic", icon="RESTRICT_SELECT_OFF"
         ).heat = False
         lay.operator("object.qz_pick", text="Mappa densità", icon="COLOR").heat = True
-        lay.label(text="Maiusc aggiunge · Ctrl toglie")
+        lay.label(text="Clic aggiunge · Ctrl toglie" if cfg.accumulate else "Maiusc aggiunge · Ctrl toglie")
+        lay.label(text="± soglia · [ ] piega · ↑↓ chiusura")
         lay.label(text="D mappa · H buchi · Invio conferma")
         lay.prop(cfg, "hole_percent")
         if obj.mode == "EDIT":

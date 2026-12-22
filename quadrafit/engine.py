@@ -7,6 +7,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import adaptive
 import geometry
 import loft
 import cage
@@ -131,8 +132,8 @@ def adjust_cost(bm, field, stats):
     areas = []
     pole_mass = flex_mass = 0.0
     guide_errors = []
-    for v in bm.verts:
-        d, flex = field.sample(v.co)
+    samples = field.samples(np.array([v.co[:] for v in bm.verts]))
+    for v, (d, flex) in zip(bm.verts, samples):
         areas.append(sum(f.calc_area() for f in v.link_faces) / len(v.link_faces))
         density.append(1 + gain * max(d, flex))
         if not v.is_boundary:
@@ -155,79 +156,34 @@ def adjust_cost(bm, field, stats):
         stats["cost"] += field.cfg["pull"] * error
 
 
-def relax(bm, tree, cfg, field, pairs=None):
-    """Jacobi tangential relaxation with bounded nearest-surface projection."""
-    axis = "xyz".find(cfg["mirror"])
-    movable = [v for v in bm.verts if not v.is_boundary and
-               not (cfg["sharp"] and any(e.calc_face_angle(0) > 0.6 for e in v.link_edges))]
-    bias = cfg["bias"] if axis < 0 else 0
-    if bias:
-        side = "xyz".index(cfg["bias_axis"])
-        # Fade the lateral drift smoothly to zero at either end of the
-        # model. Keep the constrained boundary and crease vertices fixed.
-        low = min(v.co[side] for v in bm.verts)
-        high = max(v.co[side] for v in bm.verts)
-        if low >= 0 or high <= 0:
-            bias = 0
-    if pairs:
-        movable = [v for v in movable if v.co[axis] >= 0]
-    for _ in range(cfg["steps"]):
-        if field.controls is not None:
-            weights = {v: 1 + cfg["gain"] * max(field.sample(v.co)) for v in bm.verts}
-        moves = []
-        for v in movable:
-            offsets = [e.other_vert(v).co - v.co for e in v.link_edges]
-            delta = sum(offsets, Vector()) / len(offsets)
-            if field.controls is not None:
-                factors = [weights[e.other_vert(v)] for e in v.link_edges]
-                weighted = sum((d * w for d, w in zip(offsets, factors)), Vector()) / sum(factors)
-                delta += (weighted - delta) * (1 + cfg.get("source_density", 0))
-            limit = min(d.length for d in offsets)
-            delta *= 0.35
-            if bias:
-                t = v.co[side] / (high if v.co[side] > 0 else low)
-                shift = min(limit * 0.23, (high-low) * 0.11 / cfg["steps"])
-                delta[side] += shift * bias * (1 - t*t)**2
-            delta -= v.normal * delta.dot(v.normal)
-            p = v.co + delta
-            if field.guide:
-                q = field.line(v.co)
-                radius = 0.48 * sum(d.length for d in offsets) / len(offsets)
-                if (q - v.co).length < radius:
-                    p = p.lerp(q, cfg["pull"] * 0.55)
-            hit, normal, _, dist = tree.find_nearest(p)
-            if hit is None or normal.dot(v.normal) < 0.35:
-                continue
-            if axis >= 0 and abs(v.co[axis]) < 1e-6:
-                hit[axis] = 0
-            if (hit - v.co).length < 0.4 * limit:
-                moves.append((v, hit))
-        for v, point in moves:
-            v.co = point
-        if pairs:
-            pairs.sync(bm)
-        else:
-            bm.normal_update()
-
-
-def refine_pairs(bm, pairs):
-    """Keep the original if corner correction would worsen the symmetric mesh."""
-    before = pairs.folds(bm), len(flow.intersections(bm))
-    if not before[0]:
-        return before
+def correct(bm, pairs, closed, soften):
+    """Use one quality gate for all initial grids and every refinement."""
+    if not pairs:
+        return flow.refine_local(bm, closed, soften)
+    before = symmetry.count_folds(bm), len(flow.intersections(bm))
+    if before == (0, 0):
+        return 0, 0, 0
+    best = before
     backup = [v.co.copy() for v in bm.verts]
     try:
-        flow.untangle(bm)
-        pairs.sync(bm)
-        after = pairs.folds(bm), len(flow.intersections(bm))
-        if after[0] < before[0] and after[1] <= before[1]:
-            return after
+        flow.refine_local(bm, closed, False)
+        for _ in range(7):
+            pairs.sync(bm)
+            contacts = flow.intersections(bm)
+            after = symmetry.count_folds(bm), len(contacts)
+            if sum(after) < sum(best) and after[0] <= before[0] and after[1] <= before[1]:
+                best = after
+                backup = [v.co.copy() for v in bm.verts]
+            if not closed or not contacts or len(contacts) > 64:
+                break
+            flow.separate_contacts(bm, contacts)
+            flow.untangle(bm)
     except ValueError:
         pass
     for v, point in zip(bm.verts, backup):
         v.co = point
     bm.normal_update()
-    return before
+    return *best, before[1]
 
 
 def measure(bm, tree, samples, target):
@@ -258,7 +214,8 @@ def solve(folder):
             raise ValueError("Il piano non attraversa la parte")
         return attempt(folder, cfg.copy())
     except (ValueError, RuntimeError) as exc:
-        if (cfg["rebuild"] == "VOLUME" or not cfg.get("safe_open") or not cfg.get("open_input") or
+        if ((cfg["mirror"] != "NONE" and cfg["method"] != "QUAD") or
+                cfg["rebuild"] == "VOLUME" or not cfg.get("safe_open") or not cfg.get("open_input") or
                 cfg["method"] not in {"AUTO","QUAD","FLOW","CAGE"}):
             raise
         reason = str(exc)
@@ -330,8 +287,26 @@ def attempt(folder, cfg):
     axis = "xyz".find(cfg["mirror"])
     # The half solve operates on a private copy. The full BVH, original
     # scale, material and UV interpolation all stay in the original frame.
+    half_signature = None
+    original_topology = topology
+    fit_tree = tree
+    keep_grid = (cfg["method"] == "AUTO" and not proxy
+                 and abs(len(source.polygons) / cfg["target"] - 1) <= .05
+                 and all(f.loop_total == 4 for f in source.polygons))
     if axis >= 0:
-        outline = symmetry.cut(source,axis,cfg["repair"],not topology[2])
+        outline = symmetry.cut(source,axis,cfg["repair"],not topology[2],keep_grid)
+        keep_grid = keep_grid and all(f.loop_total == 4 for f in source.polygons)
+        half = bmesh.new()
+        try:
+            half.from_mesh(source)
+            fit_tree = BVHTree.FromBMesh(half)
+            if not topology[2] and outline[0] and topology[0] == 1:
+                half_signature = signature(half)
+                # Double the positive side along complete boundary circles (Euler 0).
+                # A feature on one side only is intentionally mirrored twice.
+                topology = (half_signature[0], 2 * half_signature[1], 0)
+        finally:
+            half.free()
     best = None
     history = []
     target = budget = cfg["target"]
@@ -342,13 +317,25 @@ def attempt(folder, cfg):
     if can_loft and cfg["method"] in {"AUTO", "LOFT"}:
         methods += [("Sezioni", i) for i in range(cfg["attempts"] if cfg["method"] == "LOFT" else 1)]
     if cfg["method"] == "FLOW" or (cfg["method"] == "AUTO" and not cfg["sharp"] and
-                                      cfg["mirror"] == "NONE" and (rebuild or not can_loft or cfg["curvature"])):
+            (axis >= 0 or rebuild or not can_loft or cfg["curvature"])):
         methods += [("Flusso organico", i) for i in range(3 if cfg.get("zone") else 1)]
     if cfg["method"] in {"AUTO", "QUAD"}:
         methods += [("QuadriFlow", i) for i in range(cfg["attempts"])]
     if cfg["method"] in {"AUTO", "CAGE"} or cfg.get("recovery"):
         methods.append(("Gabbia", 0))
+    if cfg["method"] == "AUTO" and proxy and target >= 2800 and topology == (1,2,0):
+        # A regular field on a closed, simply connected shell usually has
+        # far fewer poles than a grid built from a coarse triangulation.
+        methods.sort(key=lambda item: item[0] != "QuadriFlow")
+    if keep_grid:
+        methods.insert(0, ("Anelli originali", 0))
     for index, (method, i) in enumerate(methods, 1):
+        if (best and best["method"] in {"Anelli originali", "QuadriFlow"}
+                and not best["changed"] and not best["folds"] and not best["intersections"]
+                and abs(best["faces"]/target - 1) <= .065 and best["rms"] < .006
+                and best["shape"] < .10 and best["poles"]/best["faces"] < .05
+                and best.get("flow_angle", 90) < 6 and best.get("seam_angle", 0) < 7):
+            break
         # A rebuilt sculpt already has a fitted all-quad shell. Avoid full
         # solver reruns if the requested density and shape checks are met.
         if (proxy and best and best["method"] == "Flusso organico" and not best["changed"]
@@ -358,9 +345,10 @@ def attempt(folder, cfg):
         if (cfg.get("zone") and best and not best.get("folds") and not best.get("intersections")
                 and not best["changed"] and abs(best["faces"]/target - 1) < .12):
             break
-        if method == "Gabbia" and best and abs(best["faces"]/target - 1) < 0.25 and not best["changed"]:
+        if (method == "Gabbia" and best and abs(best["faces"]/target - 1) < .25
+                and not best["changed"] and not best["folds"] and not best["intersections"]):
             continue
-        (folder / "progress").write_text(f"{method} {index}/{len(methods)}")
+        (folder / "progress").write_text(f"Flusso adattivo · {index}/{len(methods)}")
         started = perf_counter()
         trial = source.copy()
         obj.data = trial
@@ -370,10 +358,11 @@ def attempt(folder, cfg):
         pairs = None
         factor = 2 if axis>=0 else 1
         try:
-            if method == "Flusso organico":
-                if cfg["mirror"] != "NONE":
-                    raise ValueError("Scegli Asimmetrica per Flusso organico o usa Automatico")
-                flow.generate(obj, bm, target, tree, cfg, variant=i)
+            if method == "Anelli originali":
+                bm.from_mesh(trial)
+            elif method == "Flusso organico":
+                options = dict(cfg, half=True, mirror="NONE") if axis >= 0 else cfg
+                flow.generate(obj, bm, target/factor, fit_tree, options, variant=i)
             elif method == "Gabbia":
                 cage.generate(obj, bm, target/factor, tree, dict(cfg,mirror="NONE"))
             elif method == "Sezioni":
@@ -408,36 +397,40 @@ def attempt(folder, cfg):
                 bm.from_mesh(obj.data)
             if axis>=0:
                 repair.candidate(bm,cfg["repair"])
+                if half_signature and cfg["strict"] and signature(bm) != half_signature:
+                    raise ValueError("Il calcolo ha alterato i contorni o i fori della metà positiva")
+                if method == "Flusso organico" and half_signature:
+                    # An interior midpoint may have projected exactly onto the cut.
+                    for v in bm.verts:
+                        if not v.is_boundary and -1e-6 <= v.co[axis] < 1e-6:
+                            v.co[axis] = max(1e-6, .15*min(e.calc_length() for e in v.link_edges))
                 pairs = symmetry.Pairs(bm,axis,outline)
             cleanup = repair.candidate(bm, cfg["repair"])
             if pairs:
                 pairs.sync(bm)
             result_signature = signature(bm, "Risultato non valido dopo il calcolo.")
-            if method == "Flusso organico" or cfg.get("recovery"):
-                closed = result_signature[0] == 1 and (not result_signature[2] or cfg.get("zone"))
-                folds, crossings, initial = flow.refine_local(bm, closed, cfg.get("zone"))
             if pairs and not topology[2] and result_signature[2]:
                 raise ValueError("Bordo inatteso sul volume simmetrico")
-            if pairs:
-                folds, crossings = refine_pairs(bm, pairs)
+            closed = result_signature[0] == 1 and (not result_signature[2] or cfg.get("zone"))
+            folds, crossings, initial = correct(bm, pairs, closed, cfg.get("zone"))
             # Score and serialize exactly the same mesh after any repair.
             bm.to_mesh(obj.data)
             changed = result_signature != topology
             if changed and cfg["strict"]:
                 raise ValueError(f"Topologia cambiata {topology} → {result_signature}. Prova più quad. Per un capo usa Abiti aperti sulla parte estratta")
+            grid = adaptive.Grid(bm, field, pairs)
             def evaluate():
                 if method == "Sezioni":
                     loft.validate(bm, tree)
                 stats = measure(bm, tree, samples, target)
-                if method == "Flusso organico" or cfg.get("recovery"):
-                    stats["folds"] = folds
-                    stats["intersections"] = crossings
-                    stats["initial_intersections"] = initial
-                    stats["cost"] += (0.25 if cfg.get("zone") else 0.02) * (folds + crossings)
+                stats.update(folds=folds, intersections=crossings, initial_intersections=initial)
+                if folds or crossings:
+                    stats["cost"] += 10 + .25*(folds+crossings)
                 if pairs:
-                    stats.update(pairs=len(pairs.pairs), seam=len(pairs.seam), plane=cfg["plane"],
-                                 folds=folds, intersections=crossings)
-                    stats["cost"] += .1 * (folds + crossings)
+                    if original_topology != topology:
+                        stats.update(before_mirror=original_topology)
+                    stats.update(pairs=len(pairs.pairs), seam=len(pairs.seam), plane=cfg["plane"])
+                grid.score(stats)
                 adjust_cost(bm, field, stats)
                 if method == "Sezioni" and stats["peak"] > 0.045:
                     raise ValueError("Scostamento eccessivo della ricostruzione a sezioni")
@@ -452,15 +445,14 @@ def attempt(folder, cfg):
             history.append(raw)
             if cfg["steps"]:
                 try:
-                    relax(bm, tree, cfg, field, pairs)
-                    if method == "Flusso organico" or cfg.get("recovery"):
-                        folds, crossings, initial = flow.refine_local(bm, closed, cfg.get("zone"))
-                    if pairs:
-                        folds, crossings = refine_pairs(bm, pairs)
+                    passes = grid.improve(bm, tree, cfg, pairs)
+                    folds, crossings, _ = correct(bm, pairs, closed, cfg.get("zone"))
                     refined = evaluate()
-                    refined.update(seed=seed, budget=raw["budget"], relaxed=True)
+                    refined.update(passes=passes, seed=seed, budget=raw["budget"], relaxed=True)
+                    if (refined["folds"] > raw["folds"] or refined["intersections"] > raw["intersections"]):
+                        refined["rejected_cost"] = refined.pop("cost")
                     history.append(refined)
-                    if refined["cost"] < raw["cost"]:
+                    if refined.get("cost", math.inf) < raw["cost"]:
                         raw = refined
                         bm.to_mesh(obj.data)
                 except ValueError:

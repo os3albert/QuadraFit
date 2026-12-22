@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[QuadraZone 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrazone-1.2.0.zip) · [QuadraFit 0.11](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadrafit-0.11.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrazone-1.3.0.zip) · [QuadraFit 0.12](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrafit-0.12.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.11.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
+**0.12.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,21 +12,23 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.11.0.zip** dal [pacchetto della versione 0.11.0](downloads/0.11.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.12.0.zip** dal [pacchetto della versione 0.12.0](downloads/0.12.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
-## Novità della versione 0.11
+## Novità della versione 0.12
 
-Su una manica, un anello può attraversare più pannelli di tessuto. Ora puoi [vedere la differenza tra il pannello e l’anello completo](GUIDA.md#cuciture-e-flussi-chiusi). QuadraFit indica se ciascun flusso è aperto o chiuso e conta ogni quad una sola volta.
+[Flusso adattivo](GUIDA.md#flusso-adattivo) riunisce in un solo comando l’adattamento della griglia, il controllo dei flussi e la verifica dei contatti. Scegli **Character** e poi **Simmetria X** per lavorare su entrambe le metà. QuadraZone 1.3 conserva le facce già scelte quando cambi soglia, piega o chiusura. [Come continuare una selezione](GUIDA.md#continuare-una-selezione).
 
-QuadraZone conserva le cuciture marcate, gli spigoli netti e le guide quando estrai una parte. QuadraClean protegge le cuciture marcate durante la saldatura. Nel recupero del colore, QuadraClean e QuadraTexture rispettano la modalità di estensione del nodo immagine. [Confronto con la versione precedente](TESTS.md#regressioni-della-versione-0110).
+| QuadraFit · un solo comando | QuadraZone · ripresa in Edit Mode |
+| --- | --- |
+| [![Pannello compatto](docs/adaptive.png)](docs/adaptive.png) | [![Continua selezione](docs/resume.png)](docs/resume.png) |
 
 ## Texture, patch e parti aperte
 
-**[QuadraTexture 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadratexture-1.1.0.zip)** funziona da solo. Le stesse funzioni sono incluse in **[QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadraclean-1.2.0.zip)**. Conserva il modello originale con UV e immagine. Usa **Voxel + texture su copia** per creare una nuova mesh con il colore riproiettato, oppure **Ripristina texture** sul risultato di un remesh esistente. [Guida alla texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh).
+**[QuadraTexture 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadratexture-1.1.0.zip)** funziona da solo. Le stesse funzioni sono incluse in **[QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadraclean-1.2.0.zip)**. Conserva il modello originale con UV e immagine. Usa **Voxel + texture su copia** per creare una nuova mesh con il colore riproiettato, oppure **Ripristina texture** sul risultato di un remesh esistente. [Guida alla texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh).
 
-QuadraFit offre i profili **Abiti aperti** e **Foglie**. In Object Mode scegli **Patch e flussi**. In Edit Mode seleziona un quad e premi **Flussi del quad attivo**. [Guida illustrata ed errori di QuadriFlow](GUIDA.md#patch-e-flussi).
+QuadraFit offre i profili **Abiti** e **Foglie**. In Object Mode scegli **Patch e flussi**. In Edit Mode seleziona un quad e premi **Flussi del quad attivo**. [Guida illustrata ed errori di QuadriFlow](GUIDA.md#patch-e-flussi).
 
 | Patch della griglia | Due direzioni dal quad bianco |
 | --- | --- |
@@ -34,7 +36,7 @@ QuadraFit offre i profili **Abiti aperti** e **Foglie**. In Object Mode scegli *
 
 ## Togliere il reticolo e riunire superfici divise
 
-[Scarica QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.11.0/downloads/0.11.0/quadraclean-1.2.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
+[Scarica QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadraclean-1.2.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
 
 QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **Vista pulita**. Per correggere le divisioni della mesh crea una copia con **Salda e leviga** oppure usa **Salda e uniforma densità** per ridistribuire anche i punti. Puoi esportare la sola copia in GLB.
 
@@ -42,7 +44,7 @@ QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **
 
 ![Schema del clic su una giacca e dell’aggiunta della manica](docs/zone.svg)
 
-Installa anche **QuadraZone** per isolare un capo con il mouse. In **N → QuadraZone** premi **Mappa densità** e clicca al centro di un pannello. Aggiungi con **Maiusc**, sottrai con **Ctrl**. Premi **Invio** per rifinire la selezione in Edit Mode. Con **Estrai e retopologizza** ottieni una copia della zona e un risultato separato a quad. La sorgente rimane nella scena. QuadraZone da solo consente la selezione e l’estrazione.
+Installa anche **QuadraZone** per isolare un capo con il mouse. In **N → QuadraZone** premi **Mappa densità** e clicca al centro di un pannello. Con **Mantieni selezione** attivo ogni clic aggiunge una zona. **Ctrl + clic** la sottrae. Premi **Invio** per rifinire la selezione in Edit Mode. Con **Estrai e retopologizza** ottieni una copia della zona e un risultato separato a quad. La sorgente rimane nella scena. QuadraZone da solo consente la selezione e l’estrazione.
 
 **[Buchi nella selezione](GUIDA.md#recuperare-i-buchi-nella-selezione)** — Premi **H** durante l’anteprima oppure **Seleziona buchi interni** in Edit Mode. Il comando combinato recupera anche le facce mancanti sulla copia. QuadraFit può chiudere piccoli fori residui prima della retopologia. Per conservare piccole aperture intenzionali scegli **Chiudi piccoli fori → Disattivato**.
 
@@ -60,7 +62,7 @@ Con **Installa TripoSR locale** aggiungi il motore opzionale da circa 436 MB pi�
 
 ## Animazione corporea
 
-Seleziona una mesh intera in posa A e usa **Animazione · Bipede FK → Retopologia completa**. Il nuovo motore costruisce anelli integrati per occhi, bocca, gomiti, polsi e ginocchia. Aggiunge un rig FK di 16 o 18 ossa, pesi normalizzati e otto shape key correttive. Prova automaticamente otto pose. **Seleziona anelli anatomici** mostra le zone controllate e **Entra in Pose Mode** apre lo scheletro.
+Seleziona una mesh intera in posa A e usa **Rig automatico → Bipede FK → Retopologia completa**. Il nuovo motore costruisce anelli integrati per occhi, bocca, gomiti, polsi e ginocchia. Aggiunge un rig FK di 16 o 18 ossa, pesi normalizzati e otto shape key correttive. Prova automaticamente otto pose. **Seleziona anelli anatomici** mostra le zone controllate e **Entra in Pose Mode** apre lo scheletro.
 
 Il profilo è studiato per bipedi stilizzati rivolti verso −Y con Z in alto e piedi separati. Crea un guscio unico, con vestiti incorporati e dita lunghe unite. L'animazione facciale, le dita indipendenti e la simulazione degli abiti richiedono lavorazioni aggiuntive. Controlla il render e la deformazione nelle pose che userai.
 
@@ -68,7 +70,7 @@ Il profilo è studiato per bipedi stilizzati rivolti verso −Y con Z in alto e 
 
 ## Profili pronti
 
-Scegli **Ottimale** per una prima prova da 6.000 quad, **Character** per un personaggio da 16.000 quad con curvatura, UV e pesi, oppure **Solidi geometrici** per 4.000 quad con spigoli vivi e senza ricostruzione volumetrica. Regola il budget dopo aver scelto il profilo e premi **Retopologia completa**. La [guida pratica](GUIDA.md) descrive i comandi e il controllo del risultato.
+Scegli **Ottimale** per una prima prova da 6.000 quad, **Character** per un personaggio da 16.000 quad con curvatura, UV e pesi, oppure **Solidi** per 4.000 quad con spigoli vivi e senza ricostruzione volumetrica. Regola il budget dopo aver scelto il profilo e premi **Retopologia completa**. La [guida pratica](GUIDA.md) descrive i comandi e il controllo del risultato.
 
 ## Riparazione e asimmetria
 
@@ -90,18 +92,9 @@ Premi **Retopologia completa**. Il valore iniziale è 4.000 quad. Il motore auto
 
 - **Modelli composti da più oggetti**. Seleziona le parti e abilita **Tutte le mesh selezionate**. Ogni oggetto riceve lo stesso target individuale. Le parti restano separate. Esc interrompe il calcolo conservando i risultati già completati.
 - **Confronto**. Con il risultato attivo usa **Alterna reticolo e solido**. L'originale resta abilitato per il render secondo le sue impostazioni iniziali. Le nuove mesh sono escluse dal render finché non usi **Alterna mesh nel render**. Se crei più varianti, controlla anche le icone della camera nell'Outliner.
-- **Animazione**. Per una retopologia generica senza il nuovo rig, prova la regolazione rapida Animazione e dipingi le zone di flessione prima del calcolo. Usa **Seleziona poli interni** per controllare i vertici con valenza diversa da quattro. Prova le deformazioni con il rig prima di approvare la mesh.
+- **Animazione**. Per una retopologia generica senza il nuovo rig, scegli Character e dipingi le zone di flessione prima del calcolo. Usa **Seleziona poli interni** per controllare i vertici con valenza diversa da quattro. Prova le deformazioni con il rig prima di approvare la mesh.
 
-| Motore | Quando utilizzarlo |
-| --- | --- |
-| Automatico | Prima prova su un modello intero. Confronta i candidati compatibili e usa Gabbia come recupero. |
-| Bipede FK | Personaggio stilizzato intero in posa A. Ricostruisce i raccordi, genera il rig e valuta le pose. |
-| Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
-| Sezioni | Volumi organici allungati e chiusi, con un solo contorno trasversale. Crea anelli e due calotte a quad. Disattiva spigoli vivi e simmetria. |
-| Gabbia | Forme ramificate, superfici aperte, oggetti con più componenti. Può introdurre molti poli. |
-| QuadriFlow | Confronto tra più esecuzioni del risolutore integrato in Blender, con rifinitura e controllo topologico. |
-
-Flusso organico, Sezioni e Gabbia funzionano indipendentemente da QuadriFlow. I profili Bozza, Organico, Meccanico e Animazione regolano tentativi, rilassamento, curvatura, spigoli, uso delle maschere e pesi. Il motore rimane quello scelto.
+Il pannello usa un solo flusso di lavoro. Internamente QuadraFit può conservare gli anelli esistenti o costruire una griglia tramite sezioni, accoppiamento di triangoli, QuadriFlow o gabbia. Le griglie passano per lo stesso controllo di qualità. Il rig Bipede FK ha una costruzione anatomica dedicata.
 
 ## Disegno sulla scultura
 
@@ -111,8 +104,6 @@ In **Retopologia a mano libera** scegli il tipo di tratto, regola **Quad per fil
 | --- | --- |
 | Fascia | Traccia due o più linee aperte lungo una guancia o una piega. |
 | Anelli | Disegna contorni chiusi, uno dentro l'altro, intorno a un occhio o alla bocca. Il tratto viene chiuso automaticamente. |
-| Bipede FK | Personaggio stilizzato intero in posa A. Ricostruisce i raccordi, genera il rig e valuta le pose. |
-| Flusso organico | Sculture asimmetriche e ramificate. Abbina triangoli per forma e curvatura, affina la griglia, verifica pieghe e incroci tra facce prive di vertici in comune. |
 | Sezioni | Trascina un segmento trasversale sul braccio, col punto medio sul braccio. Ripeti più avanti. Il piano di taglio segue il segmento e attraversa anche il lato nascosto. |
 
 **Invio** crea una patch separata. **Backspace** rimuove l'ultimo tratto, **Esc** annulla e il pulsante centrale ruota la vista tra i tratti. **File tra tratti** a zero stima la spaziatura. Per un gomito aggiungi tratti vicini sui due lati della piega. Se la superficie cambia rapidamente di direzione, aggiungi un tratto intermedio.

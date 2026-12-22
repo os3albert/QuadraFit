@@ -114,6 +114,27 @@ Il test colore usa un cubo, 48 voxel sul lato lungo e un atlante da 512 × 512. 
 
 Su Linux, suite completa con Blender 4.3.2. In Blender 5.2.2 LTS sono stati validati e installati i quattro ZIP e sono stati provati pannello, flussi, colore con entrambe le estensioni, pulizia, selezione, recupero delle parti aperte e profili per oggetti. Con Blender 5.3.1 sono passati i test di cuciture, atlante, fori e deformazioni del bipede. Queste prove non misurano la deformazione facciale su un personaggio reale.
 
+## Flusso adattivo e selezione cumulativa · 0.12.0
+
+Il comando unificato usa una griglia di partenza e uno stesso ottimizzatore per le varianti automatiche. Conserva le opzioni dei generatori interni per gli script precedenti. Il profilo Bipede FK e i tratti manuali hanno una costruzione dedicata.
+
+- **Griglia**. Una sorgente tutta a quad entro il 5% del target può essere usata direttamente. I vertici interni di valenza quattro definiscono due coppie di spigoli opposti. La deviazione di ciascuna coppia rispetto a una retta si misura nel piano tangente. Il costo aggiunge 0,018 per grado medio, 0,012 per grado medio sui vertici regolari della giunzione e metà della frazione di poli interni sulla giunzione.
+- **Densità**. La variazione delle normali viene rapportata alla scala locale e al lato di un quad del budget richiesto. Si combina con la densità della triangolazione e con le maschere. Ogni passo corregge la forma del quad e la dispersione delle aree pesate nei dintorni. Lo spostamento è limitato al 26% dello spigolo incidente più corto durante il rilassamento. La fase di correzione dei contatti è distinta.
+- **Simmetria**. La metà positiva guida la forma. Le guide vengono riflesse e per le maschere si usa il massimo fra i due lati. Nel caso di un volume connesso chiuso con un taglio completo, la firma attesa deriva dalla metà scelta. Raddoppiare la superficie lungo contorni circolari raddoppia la sua caratteristica di Eulero. Il rapporto salva la firma precedente in `before_mirror` quando cambia. La verifica riguarda la superficie di lavoro dopo eventuale ricostruzione volumetrica.
+- **Controlli**. Le griglie automatiche passano per il controllo degli angoli concavi e delle intersezioni fra facce senza vertici condivisi. Un candidato con difetti residui riceve una penalità di 10 più 0,25 per difetto. Si scarta una rifinitura che aumenta uno dei due conteggi. Zero intersezioni rilevate non esclude compenetrazioni fra facce adiacenti o durante una posa.
+
+### Prove riproducibili
+
+| Prova | Prima | Dopo |
+| --- | ---: | ---: |
+| Rilievo sintetico simile al dorso del naso, 2.304 quad, vertici entro il raggio 0,23 con curvatura 0 e 1 | 97 | 109 |
+| Tubo articolato di 576 quad, deviazione media prima e dopo otto passi | 4,89° | 0,59° |
+| QuadraZone, facce selezionate prima e dopo aver cambiato i parametri e ripreso con clic semplice | 260 | 520 |
+
+Le prime due righe confrontano configurazioni e passaggi della stessa versione. `tests/adaptive.py` verifica anche corrispondenza delle facce riflesse, bordi, annullamento, sostituzione e facce nascoste. `tests/zone_viewport.py` simula i clic, la conferma, il cambio di impostazioni e la ripresa. Eseguirlo con `blender --factory-startup --enable-event-simulate -P tests/zone_viewport.py` in una sessione di prova dedicata.
+
+Suite completa su Blender 4.3.2 Linux. ZIP validati e installati in Blender 5.2.2 LTS con prove del pannello, selezione, densità, simmetria, maschere, trasferimento, parti aperte e cuciture. Test adattivi e di zona anche in Blender 5.3.1 Linux. Le forme sintetiche non rappresentano un controllo di rig facciale.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -121,9 +142,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.11.0.zip
+blender -b --command extension validate dist/quadrafit-0.12.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
-blender -b --command extension validate dist/quadrazone-1.2.0.zip
+blender -b --command extension validate dist/quadrazone-1.3.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
@@ -133,6 +154,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
 blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
 blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
 blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
+blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
