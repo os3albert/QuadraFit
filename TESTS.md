@@ -81,6 +81,14 @@ La simmetria taglia il modello normalizzato sul piano locale, risolve la metà p
 
 Il test `tests/zones.py` verifica barriera di densità, materiali, cuciture, duplicati UV, ritorno all'originale, smooth e simmetria. Su una griglia di 120 × 40 celle con spaziatura variabile, confronta lo spostamento medio a parità di budget. Per il test interattivo esegui `blender --factory-startup --enable-event-simulate -P tests/zone_viewport.py` in una sessione separata. Controlla la riga `QuadraZone viewport passed`. Simula annullamento, mappa, clic, aggiunta, sottrazione, conferma, estrazione, retopologia e ritorno alla sorgente.
 
+## QuadraZone 1.1 e QuadraFit 0.9
+
+Il grafo separa le componenti selezionate da quelle escluse. Una componente esclusa deve avere un vicino selezionato e un passaggio valido per ciascun lato di ciascuna faccia. Se manca un collegamento per bordo aperto, faccia nascosta, spigolo ambiguo o barriera attiva, viene esclusa tutta la componente. Ogni zona candidata viene confrontata con l’area della maggiore componente selezionata adiacente. Sui gusci chiusi il limite di area è un criterio euristico per distinguere dentro e fuori.
+
+La riparazione geometrica precede il calcolo della firma topologica e agisce solo sulla copia di lavoro. Oltre ai microfori da separazione, considera anelli semplici da 3 a 128 spigoli con materiale uniforme. Scarta anelli troppo grandi, ripiegati o con normali incompatibili. La triangolazione di Delaunay vincolata avviene sul piano locale. Un controllo BVH verifica l’interno dei triangoli prima di collegarli al bordo. La verifica lascia un margine minimo per il contatto col bordo, perciò non esclude ogni possibile contatto. Il motore genera poi i quad sulla superficie riparata.
+
+La suite completa è stata eseguita su Blender 4.3.2 per Linux. Il test di regressione `tests/holes.py` è stato verificato anche su 5.2.2 LTS con i due ZIP installati e su 5.3.1. Copre isole, rientranze aperte, UV, materiali, cuciture, facce nascoste, soglie, maniche aperte, ostacoli sul piano di chiusura, recupero automatico e riparazione disattivata. In Blender 5.2.2 la verifica interattiva ha usato H, Backspace, H e Invio e il pulsante in Edit Mode su una griglia con tre zone mancanti e un’apertura collegata al bordo.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -88,8 +96,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.8.0.zip
-blender -b --command extension validate dist/quadrazone-1.0.0.zip
+blender -b --command extension validate dist/quadrafit-0.9.0.zip
+blender -b --command extension build --source-dir quadrazone --output-dir dist
+blender -b --command extension validate dist/quadrazone-1.1.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
@@ -97,6 +106,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
 blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
 blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
 blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
+blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```
 

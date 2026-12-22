@@ -1,6 +1,6 @@
-# QuadraFit 0.8 · Guida pratica
+# QuadraFit 0.9 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -19,7 +19,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrazone-1.0.0.zip) e [QuadraFit 0.8](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrazone-1.1.0.zip) e [QuadraFit 0.9](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
@@ -28,6 +28,24 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 3. Usa **Maiusc + clic** per aggiungere una tasca o una manica. **Ctrl + clic** sottrae una zona. Su Mac usa il tasto Control. Un clic semplice sostituisce la selezione. **Backspace** rimuove l'ultimo clic. **Esc** annulla l'anteprima.
 4. Premi **Invio** e correggi le facce in Edit Mode. Scrivi un nome, per esempio *Pantaloni*. **Estrai copia** crea un oggetto statico con materiali e mappe UV. **Estrai e retopologizza** crea anche una mesh a quad con Flusso organico, trasferimento della UV attiva e ricostruzione volumetrica disattivata. Il pulsante usa almeno quattro passi di rilassamento. Per scegliere un altro motore usa **Estrai copia**, poi apri QuadraFit.
 5. Con **Torna al modello** riparti dalla sorgente per un altro capo. Le copie restano nell'Outliner, inizialmente escluse dal render. Se vuoi elaborarle insieme selezionale e attiva **Tutte le mesh selezionate** in QuadraFit. Il budget vale per ogni oggetto.
+
+### Recuperare i buchi nella selezione
+
+| Prima · tre zone interne escluse | Dopo · il taglio in alto rimane aperto |
+| --- | --- |
+| ![Selezione incompleta](docs/holes-before.png) | ![53 facce aggiunte](docs/holes-after.png) |
+
+**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.1. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
+
+- Durante **Seleziona con clic** o **Mappa densità** usa **H** per provare il riempimento, **Backspace** per annullarlo e **Invio** per confermare. Fuori dall’anteprima H mantiene la normale funzione di Blender e nasconde la selezione.
+- **Area foro max (%)** limita ogni zona rispetto all’area della selezione adiacente. Parti da **10**. Se una zona è troppo grande, aumenta gradualmente il limite e controlla anche il retro. Su un oggetto chiuso una zona piccola completamente circondata può anche essere un dettaglio voluto.
+- Le facce nascoste, i bordi aperti, gli spigoli ambigui e le barriere attive di materiali e cuciture bloccano il recupero. Una fessura collegata al bordo va prima chiusa nella selezione con **Maiusc + clic** o aggiungendo a mano le facce di collegamento.
+
+**Se hai già estratto il giubbotto e manca proprio la superficie**, passa a **Object Mode** sulla parte estratta. Apri **N → QuadraFit**. Attiva **Ripara mesh sulla copia**, scegli **Chiudi piccoli fori → Solo QuadraZone**, **Flusso organico** e **Ricostruzione → Disattivata**. Premi **Retopologia completa**. Se hai reimportato la mesh e il collegamento al modello originale è andato perso, scegli **Anche altre mesh**. **Dimensione max (%)** parte da **5** e misura la diagonale del foro rispetto alla diagonale della parte.
+
+**Per fare tutto insieme** lascia attivi **Solo QuadraZone** e **Recupera facce interne**. Con **Estrai e retopologizza** la copia recupera dapprima le facce disponibili con le loro UV, entro il limite di area. Poi QuadraFit tenta di riparare i piccoli fori geometrici ancora presenti. Il conteggio delle facce recuperate e dei fori chiusi appare sul risultato quando interviene la correzione. La selezione sulla sorgente resta invariata. **Estrai copia** da solo continua a copiare solo le facce selezionate.
+
+Per conservare un’apertura intenzionale, per esempio un’asola, scegli **Chiudi piccoli fori → Disattivato** ed evita il riempimento manuale in quella zona. La modalità disattivata esclude anche il recupero automatico del comando combinato. Un’apertura ampia, piegata o attraversata da un altro strato può richiedere una correzione manuale. I fori geometrici privi delle facce originali richiedono anche un controllo della texture.
 
 ### Se il colore arancione supera la cucitura
 

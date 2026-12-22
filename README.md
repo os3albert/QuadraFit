@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[QuadraZone 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrazone-1.0.0.zip) · [QuadraFit 0.8](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.8.0/downloads/0.8.0/quadrafit-0.8.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrazone-1.1.0.zip) · [QuadraFit 0.9](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.8.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
+**0.9.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,7 +12,7 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.8.0.zip** dal [pacchetto della versione 0.8.0](downloads/0.8.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.9.0.zip** dal [pacchetto della versione 0.9.0](downloads/0.9.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
@@ -27,6 +27,8 @@ QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **
 ![Schema del clic su una giacca e dell’aggiunta della manica](docs/zone.svg)
 
 Installa anche **QuadraZone** per isolare un capo con il mouse. In **N → QuadraZone** premi **Mappa densità** e clicca al centro di un pannello. Aggiungi con **Maiusc**, sottrai con **Ctrl**. Premi **Invio** per rifinire la selezione in Edit Mode. Con **Estrai e retopologizza** ottieni una copia della zona e un risultato separato a quad. La sorgente rimane nella scena. QuadraZone da solo consente la selezione e l’estrazione.
+
+**[Buchi nella selezione](GUIDA.md#recuperare-i-buchi-nella-selezione)** — Premi **H** durante l’anteprima oppure **Seleziona buchi interni** in Edit Mode. Il comando combinato recupera anche le facce mancanti sulla copia. QuadraFit può chiudere piccoli fori residui prima della retopologia. Per conservare piccole aperture intenzionali scegli **Chiudi piccoli fori → Disattivato**.
 
 In QuadraFit **Densità originale** influenza la distribuzione dei quad. **Simmetria X** risolve il lato positivo e condivide il bordo centrale con la metà riflessa. **Smooth geometrico** aggiunge una suddivisione reversibile sui risultati con pochi quad.
 

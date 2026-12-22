@@ -82,11 +82,16 @@ def prepare(mesh, cfg):
     if fragmented:
         bm.faces.index_update()
         reference = (BVHTree.FromBMesh(bm), [f.material_index for f in bm.faces])
+    caps = (cfg["repair"] and cfg["method"] != "BIPED" and
+            (cfg.get("cap_mode") == "ON" or
+             (cfg.get("cap_mode", "ZONE") == "ZONE" and cfg.get("zone_input", cfg.get("zone")))))
     defects = ({tuple(v.co) for e in bm.edges if len(e.link_faces)>2 for v in e.verts}
-               if cfg.get("zone") else set())
+               if caps and cfg.get("zone_input", cfg.get("zone")) else set())
     repairs = repair.clean(bm, cfg["repair"])
     if defects:
-        repairs["caps"] = repair.close_split_pinholes(bm, defects)
+        repairs["caps"] = repair.close_split_pinholes(bm, defects, cfg.get("cap_size", 5) / 100)
+    if caps:
+        repairs["patches"] = repair.close_small_holes(bm, cfg.get("cap_size", 5) / 100)
     repairs["removed_faces"] += validated
     repairs["loose"] = len(loose)
     hint = ("Controlla la mesh con Seleziona difetti." if cfg["repair"]

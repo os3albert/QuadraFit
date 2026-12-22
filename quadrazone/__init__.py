@@ -43,6 +43,19 @@ class QZSettings(bpy.types.PropertyGroup):
         default=True,
         description="Confini manuali segnati con Ctrl+E → Mark Seam",
     )
+    hole_percent: FloatProperty(
+        name="Area foro max (%)",
+        default=10,
+        min=0.01,
+        max=100,
+        precision=2,
+        description="Area di ogni zona mancante rispetto alla selezione adiacente",
+    )
+    auto_fill: BoolProperty(
+        name="Recupera facce interne",
+        default=True,
+        description="Prima della retopologia include nella copia le facce mancanti entro Area foro max",
+    )
     piece: StringProperty(name="Nome parte", default="Zona")
 
 
@@ -208,6 +221,10 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
 
         self.mask = self.original.copy()
         for seed, action in self.actions:
+            if action == "FILL":
+                cfg = ctx.scene.quadrazone
+                self.mask |= self.graph.enclosed(self.mask, cfg.hole_percent, cfg.materials)[0]
+                continue
             if not self.core[seed]:
                 continue
             zone = (self.labels == self.labels[seed]) & self.core
@@ -235,7 +252,7 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                 {"pos": self.xyz[self.tris[keep].ravel()], "color": np.repeat(colors, 3, axis=0)},
             )
         ctx.workspace.status_text_set(
-            f"{count:,} facce · Soglia {self.threshold:.2f} · Clic sostituisce · Maiusc aggiunge · Ctrl toglie · +/− soglia · D mappa · Invio conferma · Esc"
+            f"{count:,} facce · Soglia {self.threshold:.2f} · Clic sostituisce · Maiusc aggiunge · Ctrl toglie · +/− soglia · H buchi · D mappa · Invio conferma · Esc"
         )
         self.area.tag_redraw()
 
@@ -283,6 +300,9 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
                 return {"FINISHED"}
             if event.type == "D":
                 self.heat = not self.heat
+            elif event.type == "H":
+                if self.mask.any():
+                    self.actions.append((None, "FILL"))
             elif event.type == "BACK_SPACE":
                 if self.actions:
                     self.actions.pop()
@@ -335,6 +355,42 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
             ctx.area.tag_redraw()
 
 
+class MESH_OT_qz_fill(bpy.types.Operator):
+    bl_idname = "mesh.qz_fill"
+    bl_label = "Seleziona buchi interni"
+    bl_description = "Aggiunge le isole di facce circondate dalla selezione senza creare geometria"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, ctx):
+        return ctx.mode == "EDIT_MESH" and len(ctx.objects_in_mode) == 1
+
+    def execute(self, ctx):
+        obj = ctx.object
+        cfg = ctx.scene.quadrazone
+        if not obj.data.total_face_sel:
+            self.report({"WARNING"}, "Seleziona prima le facce attorno al buco")
+            return {"CANCELLED"}
+        try:
+            graph, _, _, _, hidden = geometry(obj, cfg)
+            mask = array(obj.data.polygons, "select", np.bool_) & ~hidden
+            added, count = graph.enclosed(mask, cfg.hole_percent, cfg.materials)
+        except ValueError as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        if not count:
+            self.report({"INFO"}, "Nessun buco entro il limite. Verifica area e bordi protetti")
+            return {"CANCELLED"}
+        bm = bmesh.from_edit_mesh(obj.data)
+        bm.faces.index_update()
+        for f in bm.faces:
+            if added[f.index] and not f.hide:
+                f.select_set(True)
+        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+        self.report({"INFO"}, f"Buchi selezionati · {count}   Facce aggiunte · {int(added.sum())}")
+        return {"FINISHED"}
+
+
 class OBJECT_OT_qz_extract(bpy.types.Operator):
     bl_idname = "object.qz_extract"
     bl_label = "Estrai copia"
@@ -358,7 +414,24 @@ class OBJECT_OT_qz_extract(bpy.types.Operator):
             mask = array(src.data.polygons, "select", np.bool_) & ~array(
                 src.data.polygons, "hide", np.bool_
             )
-            extract(ctx, src, mask, ctx.scene.quadrazone)
+            cfg = ctx.scene.quadrazone
+            recovered = 0
+            if (
+                self.remesh
+                and cfg.auto_fill
+                and getattr(ctx.scene.quadrafit, "cap_mode", "OFF") != "OFF"
+            ):
+                graph = geometry(src, cfg)[0]
+                added, recovered = graph.enclosed(mask, cfg.hole_percent, cfg.materials)
+                mask |= added
+                del graph
+            piece = extract(ctx, src, mask, cfg)
+            if recovered:
+                piece["qz_recovered"] = recovered
+                piece["qz_added"] = int(added.sum())
+                self.report(
+                    {"INFO"}, f"Recuperati {recovered} buchi · {int(added.sum())} facce originali"
+                )
         except Exception as exc:
             bpy.ops.object.mode_set(mode="EDIT")
             self.report({"ERROR"}, str(exc))
@@ -420,13 +493,20 @@ class VIEW3D_PT_qz(bpy.types.Panel):
         ).heat = False
         lay.operator("object.qz_pick", text="Mappa densità", icon="COLOR").heat = True
         lay.label(text="Maiusc aggiunge · Ctrl toglie")
-        lay.label(text="D mappa · Invio conferma")
+        lay.label(text="D mappa · H buchi · Invio conferma")
+        lay.prop(cfg, "hole_percent")
         if obj.mode == "EDIT":
             lay.label(text=f"{obj.data.total_face_sel:,} facce selezionate")
+            lay.operator("mesh.qz_fill", icon="FACESEL")
             lay.prop(cfg, "piece")
             lay.operator("object.qz_extract", text="Estrai copia").remesh = False
             fit = getattr(ctx.scene, "quadrafit", None)
             if hasattr(fit, "source_density"):
+                if hasattr(fit, "cap_mode"):
+                    lay.prop(fit, "cap_mode")
+                    if fit.cap_mode != "OFF":
+                        lay.prop(cfg, "auto_fill")
+                        lay.prop(fit, "cap_size")
                 lay.prop(fit, "target")
                 lay.prop(fit, "source_density", slider=True)
                 lay.operator(
@@ -439,7 +519,14 @@ class VIEW3D_PT_qz(bpy.types.Panel):
             lay.operator("object.qz_back", icon="LOOP_BACK")
 
 
-classes = (QZSettings, OBJECT_OT_qz_pick, OBJECT_OT_qz_extract, OBJECT_OT_qz_back, VIEW3D_PT_qz)
+classes = (
+    QZSettings,
+    OBJECT_OT_qz_pick,
+    MESH_OT_qz_fill,
+    OBJECT_OT_qz_extract,
+    OBJECT_OT_qz_back,
+    VIEW3D_PT_qz,
+)
 
 
 def register():

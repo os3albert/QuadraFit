@@ -41,6 +41,7 @@ def spread(mask, a, b):
 class Graph:
     def __init__(self, xyz, loops, lengths, materials, blocked, weld=True):
         self.n = len(lengths)
+        self.lengths = lengths
         self.starts = starts = np.cumsum(lengths) - lengths
         self.face = face = np.repeat(np.arange(self.n, dtype=np.int32), lengths)
         if weld:
@@ -125,6 +126,31 @@ class Graph:
                 core[b[left]] = True
                 core[a[right]] = True
         return labels, core
+
+    def enclosed(self, mask, percent=10, materials=True):
+        """Find complete islands of missed faces without crossing a protected edge."""
+        a, b = self.a, self.b
+        if materials:
+            a, b = a[~self.material], b[~self.material]
+        # Label both sides separately. A gap must have a selected neighbour
+        # and a valid neighbour across every side of every face. Missing links
+        # include open rims, non-manifold overlaps, hidden faces and marked seams.
+        same = mask[a] == mask[b]
+        group = components(self.n, a[same], b[same])
+        degree = np.bincount(a, minlength=self.n) + np.bincount(b, minlength=self.n)
+        exposed = np.zeros(self.n, bool)
+        exposed[group[degree != self.lengths]] = True
+        i, j = a[~same], b[~same]
+        outside = group[np.where(mask[i], j, i)]
+        inside = group[np.where(mask[i], i, j)]
+        area = np.bincount(group, weights=self.area, minlength=self.n)
+        # A closed shell has no intrinsic exterior. Limit each gap relative
+        # to its bordering selection, never the area of another garment.
+        support = np.zeros(self.n)
+        np.maximum.at(support, outside, area[inside])
+        fill = ~exposed & (support > 0) & (area > 0) & (area <= support * (percent / 100.0))
+        added = ~mask & fill[group]
+        return added, int(np.count_nonzero(fill))
 
     def region(self, seed, *params):
         labels, core = self.partition(*params)

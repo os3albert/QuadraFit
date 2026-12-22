@@ -67,6 +67,12 @@ class QFSettings(bpy.types.PropertyGroup):
     seed: IntProperty(name="Seed iniziale", default=0, min=0, max=100000)
     repair: BoolProperty(name="Ripara mesh sulla copia", default=True,
                          description="Separa spigoli con più di due facce e vertici condivisi tra superfici scollegate")
+    cap_mode: EnumProperty(name="Chiudi piccoli fori", default="ZONE", items=[
+        ("ZONE", "Solo QuadraZone", "Ripara sulla copia i piccoli fori delle parti estratte con QuadraZone"),
+        ("ON", "Anche altre mesh", "Cerca piccoli fori pure su mesh senza collegamento a QuadraZone"),
+        ("OFF", "Disattivato", "Conserva anche i fori piccoli")])
+    cap_size: FloatProperty(name="Dimensione max (%)", default=5, min=.1, max=25, precision=1,
+        description="Diagonale massima del foro in percentuale della diagonale della mesh")
     bias_axis: EnumProperty(name="Asse locale", items=[(a, a.upper(), "") for a in "xyz"])
     bias: FloatProperty(name="Densità laterale", min=-1, max=1, default=0,
                         description="Valori negativi favoriscono il lato negativo, positivi quello positivo rispetto all'origine")
@@ -92,6 +98,7 @@ class Job:
         settings = context.scene.quadrafit
         self.cfg = {key: getattr(settings, key) for key in QFSettings.__annotations__}
         self.cfg["zone"] = zone
+        self.cfg["zone_input"] = zone or bool(self.source.get("qz_source"))
         self.offset = Vector()
         if zone:
             self.cfg.update(method="FLOW", mirror="NONE", boundary=True, rebuild="OFF",
@@ -236,7 +243,10 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                 if proxy:
                     self.report({'WARNING'}, f"{source.name} · Volume ricostruito · "
                                 f"Componenti {proxy['input'][0]} → {proxy['output'][0]}. Controlla i dettagli sottili")
-                if any(changes.values()):
+                filled = changes.get("caps", 0) + changes.get("patches", 0)
+                if filled:
+                    self.report({'INFO'}, f"{source.name} · Fori chiusi sulla copia · {filled}")
+                if any(v for k, v in changes.items() if k not in {"caps", "patches"}):
                     self.report({'WARNING'}, f"{source.name} · Copia riparata · "
                                 f"Spigoli separati {changes['split_edges']} · "
                                 f"Vertici aggiunti {changes['new_vertices']} · "
@@ -329,6 +339,10 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             return
         if obj and obj.type == 'MESH' and context.mode in {'EDIT_MESH', 'PAINT_WEIGHT'}:
             if context.mode == 'EDIT_MESH':
+                if hasattr(getattr(context.scene, "quadrazone", None), "hole_percent"):
+                    box = layout.box()
+                    box.prop(context.scene.quadrazone, "hole_percent")
+                    box.operator("mesh.qz_fill", icon="FACESEL")
                 ai.draw(layout, context)
                 layout.label(text="Seleziona spigoli per guidare il flusso")
                 layout.operator("mesh.qf_guide", text="Segna guida").clear = False
@@ -375,6 +389,10 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 layout.label(text="Aumenta Rilassamento per la densità", icon='INFO')
             layout.prop(cfg, "smooth_preview")
         layout.prop(cfg, "repair")
+        if cfg.repair and cfg.method != "BIPED":
+            layout.prop(cfg, "cap_mode")
+            if cfg.cap_mode == "ON" or (cfg.cap_mode == "ZONE" and obj.get("qz_source")):
+                layout.prop(cfg, "cap_size")
         if cfg.method == 'BIPED':
             box = layout.box()
             box.label(text="Posa A · Z su · fronte −Y", icon='INFO')
@@ -470,8 +488,13 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text="Smooth · Subdivision ×1", icon='MOD_SUBSURF')
                 if stats.get("pairs"):
                     box.label(text=f"Simmetria · {stats['pairs']:,} coppie")
+                source = obj.get("qf_source")
+                if source and source.get("qz_recovered"):
+                    box.label(text=f"Facce recuperate · {source['qz_added']}")
                 if report.get("repair", {}).get("caps"):
                     box.label(text=f"Microfori riparati · {report['repair']['caps']}")
+                if report.get("repair", {}).get("patches"):
+                    box.label(text=f"Fori interni chiusi · {report['repair']['patches']}")
                 if report.get("proxy"):
                     proxy = report["proxy"]
                     box.label(text="Volume ricostruito", icon='INFO')
@@ -480,7 +503,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text="Risultato riparato", icon='INFO')
                     box.label(text=f"Punti isolati rimossi   {stats['cleanup']['loose']}")
                 changes = report.get("repair", {})
-                if any(changes.values()):
+                if any(v for k, v in changes.items() if k not in {"caps", "patches"}):
                     box.label(text="Copia riparata", icon='INFO')
                     box.label(text=f"Spigoli separati   {changes['split_edges']}")
                     box.label(text=f"Vertici aggiunti   {changes['new_vertices']}")
