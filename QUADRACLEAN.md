@@ -1,10 +1,29 @@
-# QuadraClean 1.0 · Pulire un modello importato
+# QuadraClean 1.1 · Pulire un modello importato
 
-[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/quadraclean-v1.0.0/downloads/quadraclean-1.0.0/quadraclean-1.0.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
+[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadraclean-1.1.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
 
 Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Python incluso in Blender. Puoi usarla anche senza QuadraFit e QuadraZone.
 
 **Installazione** — In Blender apri **Edit → Preferences → Get Extensions**, apri il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP ancora compresso e abilita QuadraClean. Se Safari lo scompatta, disattiva l’apertura automatica dei file scaricati e scaricalo di nuovo.
+
+## Ripristinare il colore dopo il remesh
+
+La funzione è inclusa in QuadraClean 1.1 ed è disponibile anche come [QuadraTexture 1.0 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadratexture-1.0.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
+
+**Se hai ancora l’originale e devi fare il Voxel Remesh**
+
+1. Seleziona l’originale con texture integra. Scegli 1024 px per una prova o 2048 px per i dettagli.
+2. Imposta **Voxel sul lato lungo**. Inizia da 224. Un valore maggiore riduce la dimensione delle celle e richiede più tempo e memoria. Il comando usa l’oggetto attivo come sorgente.
+3. Premi **Voxel + texture su copia**. Aspetta il completamento. Il calcolo locale può impegnare l’interfaccia. Controlla il risultato in Material Preview.
+
+**Se hai già fatto il remesh e vedi linee sulla texture**
+
+1. Conserva la mesh dopo il remesh. Se hai sovrascritto la sorgente, reimporta il GLB originale nello stesso punto, con scala e posa corrispondenti. Puoi nasconderlo con l’occhio dell’Outliner.
+2. Seleziona la mesh da correggere e nel campo **Originale** scegli la mesh importata con le UV integre. Sul risultato di QuadraFit puoi lasciare vuoto il campo per risalire alla sorgente. In caso di superfici sovrapposte preferisci la parte isolata con UV integre.
+3. Premi **Ripristina texture**. Viene creata una nuova copia statica della forma valutata, con un nuovo atlante UV e una nuova immagine del colore incorporata. In QuadraClean usa **Esporta copia GLB**. Con QuadraTexture usa l’esportatore glTF di Blender con **Selected Objects**. Nel render resta abilitata la sorgente.
+4. Verifica le zone vicine fra loro, soprattutto denti, labbra, palpebre, dita e tessuti a contatto. Campioni lontani indica quanti pixel sono stati proiettati a più del 3% della diagonale della sorgente. Anche una distanza piccola può corrispondere allo strato sbagliato.
+
+**Limiti** — Il trasferimento riguarda il colore di base opaco da una Image Texture collegata direttamente a Base Color di Principled BSDF con UV attive. Il modello risultante ha un singolo materiale. Normal map, rugosità, metallo, trasparenze, nodi procedurali, UDIM, pesi e rig richiedono un passaggio dedicato. Le texture mancanti o già danneggiate sulla sorgente richiedono una copia integra. Una texture recuperata non ricostruisce le parti geometriche perse col Voxel Remesh. Per animare, finalizza prima la retopologia e poi prepara i materiali sul risultato.
 
 ## Quali linee vedi?
 

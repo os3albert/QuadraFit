@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from bpy.props import BoolProperty, FloatProperty, EnumProperty, IntProperty, PointerProperty
 from mathutils import Matrix, Vector
-from . import drawing, fields, geometry, operators, rig, ai, parts
+from . import drawing, fields, geometry, operators, rig, ai, parts, inspector
 
 
 class QFSettings(bpy.types.PropertyGroup):
@@ -67,6 +67,9 @@ class QFSettings(bpy.types.PropertyGroup):
     seed: IntProperty(name="Seed iniziale", default=0, min=0, max=100000)
     repair: BoolProperty(name="Ripara mesh sulla copia", default=True,
                          description="Separa spigoli con più di due facce e vertici condivisi tra superfici scollegate")
+    patch_width: IntProperty(name="Lato patch", default=6,min=2,max=32)
+    safe_open: BoolProperty(name="Recupero parti aperte", default=True,
+        description="Se il calcolo fallisce, riprova sulla parte intera senza simmetria e con controllo topologico")
     cap_mode: EnumProperty(name="Chiudi piccoli fori", default="ZONE", items=[
         ("ZONE", "Solo QuadraZone", "Ripara sulla copia i piccoli fori delle parti estratte con QuadraZone"),
         ("ON", "Anche altre mesh", "Cerca piccoli fori pure su mesh senza collegamento a QuadraZone"),
@@ -121,6 +124,8 @@ class Job:
         try:
             if not mesh.polygons:
                 raise ValueError("Seleziona un oggetto con facce")
+            border = np.bincount(parts.array(mesh.loops, "edge_index"), minlength=len(mesh.edges))
+            self.cfg["open_input"] = bool(np.any(border == 1))
             if self.cfg["mirror"] != "NONE":
                 axis = "xyz".index(self.cfg["mirror"])
                 coords = parts.points(mesh)[parts.array(mesh.loops, "vertex_index"), axis]
@@ -129,7 +134,10 @@ class Job:
                     self.offset[axis] = (lo + hi) / 2
                     mesh.transform(Matrix.Translation(-self.offset))
                 if not lo < self.offset[axis] < hi:
-                    raise ValueError("Il piano non attraversa la mesh. Usa Centro mesh o Asimmetrica")
+                    if self.cfg["safe_open"] and self.cfg["open_input"] and self.cfg["method"] in {"AUTO","QUAD","FLOW","CAGE"}:
+                        self.cfg["plane_miss"] = True
+                    else:
+                        raise ValueError("Il piano non attraversa la mesh. Usa Centro mesh o Asimmetrica")
             geometry.save(self.folder / "in.npz", mesh)
             fields.snapshot(mesh, self.source, self.cfg, self.folder)
         finally:
@@ -239,6 +247,8 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                     self.job.process.wait()
                 stats, changes, proxy = self.job.finish(context)
                 self.outputs.append(context.view_layer.objects.active)
+                if stats.get("retry"):
+                    self.report({'WARNING'}, "Recupero parte aperta · Asimmetrica · " + stats["method"])
                 self.faces += stats["faces"]
                 if proxy:
                     self.report({'WARNING'}, f"{source.name} · Volume ricostruito · "
@@ -329,6 +339,14 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 body.label(text=line)
             body.operator("wm.url_open", text="Guida completa online", icon='URL').url = (
                 "https://github.com/os3albert/QuadraFit/blob/main/GUIDA.md")
+        if obj and obj.type=="MESH" and obj.get("qf_view_src"):
+            layout.operator("object.qf_patches",text="Esci da patch e flussi",icon="LOOP_BACK")
+            layout.label(text=f"Patch {obj['qf_groups']} · Non quad {obj['qf_nonquad']}")
+            if obj.get("qf_strips"):
+                layout.label(text="Rosso e azzurro · flussi del quad")
+            else:
+                layout.label(text="Grigio · facce non quad")
+            return
         if obj and obj.type == 'CURVE' and obj.get("qf_strokes"):
             if context.mode == 'EDIT_CURVE':
                 layout.operator("object.mode_set", text="Conferma tratti").mode = 'OBJECT'
@@ -339,6 +357,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             return
         if obj and obj.type == 'MESH' and context.mode in {'EDIT_MESH', 'PAINT_WEIGHT'}:
             if context.mode == 'EDIT_MESH':
+                layout.operator("object.qf_patches",text="Flussi del quad attivo",icon="MESH_GRID")
                 if hasattr(getattr(context.scene, "quadrazone", None), "hole_percent"):
                     box = layout.box()
                     box.prop(context.scene.quadrazone, "hole_percent")
@@ -360,6 +379,9 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         if not obj or obj.type != 'MESH' or context.mode != 'OBJECT':
             layout.label(text="Seleziona una mesh in Object Mode")
             return
+        row=layout.row(align=True)
+        row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
+        row.prop(cfg,"patch_width",text="Lato")
         ai.draw(layout, context)
         layout.label(text=f"{len(obj.data.polygons):,} facce di base", icon='MESH_DATA')
         if obj.get("qf_source"):
@@ -376,6 +398,9 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         row.operator("object.qf_preset", text="Ottimale").mode = "OPTIMAL"
         row.operator("object.qf_preset", text="Character").mode = "CHARACTER"
         box.operator("object.qf_preset", text="Solidi geometrici").mode = "SOLID"
+        row = box.row(align=True)
+        row.operator("object.qf_preset", text="Abiti aperti").mode = "PANEL"
+        row.operator("object.qf_preset", text="Foglie").mode = "LEAF"
         box.operator("object.qf_preset", text="Animazione · Bipede FK", icon='ARMATURE_DATA').mode = "BIPED"
         layout.prop(cfg, "target")
         layout.prop(cfg, "method")
@@ -389,6 +414,8 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 layout.label(text="Aumenta Rilassamento per la densità", icon='INFO')
             layout.prop(cfg, "smooth_preview")
         layout.prop(cfg, "repair")
+        if cfg.method not in {"BIPED", "LOFT"}:
+            layout.prop(cfg, "safe_open")
         if cfg.repair and cfg.method != "BIPED":
             layout.prop(cfg, "cap_mode")
             if cfg.cap_mode == "ON" or (cfg.cap_mode == "ZONE" and obj.get("qz_source")):
@@ -484,6 +511,9 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 stats = report["best"]
                 box = layout.box()
                 box.label(text=stats.get("method", "Risultato alla creazione"))
+                if stats.get("retry"):
+                    box.label(text="Recupero · Asimmetrica", icon='INFO')
+                    box.label(text="Contorni verificati")
                 if report.get("subdivision"):
                     box.label(text="Smooth · Subdivision ×1", icon='MOD_SUBSURF')
                 if stats.get("pairs"):
@@ -530,7 +560,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = (inspector.OBJECT_OT_qf_patches,) + parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():

@@ -1,10 +1,44 @@
-# QuadraFit 0.9 · Guida pratica
+# QuadraFit 0.10 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrafit-0.10.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere più regolare la spaziatura dei punti usa [QuadraClean, estensione separata](QUADRACLEAN.md).
+
+## Patch e flussi
+
+In Object Mode seleziona una mesh a quad, apri **N → QuadraFit → Patch e flussi**. Il controllo **Lato** regola il numero massimo di facce lungo ciascuna direzione di una patch. Su una mesh molto densa avvicina la vista o prova 10–16. In grigio appaiono triangoli e poligoni con più di quattro lati.
+
+![Patch su una ghiera in Blender](docs/patches.png)
+
+Premi **Esci da patch e flussi**. Premi **Tab**, attiva la selezione facce con **3** e clicca su un solo quad. Premi **Flussi del quad attivo**. Il bianco indica il quad iniziale. Rosso e azzurro seguono le due file che attraversano i lati opposti del quad. Sui bordi aperti, sugli spigoli netti e ai cambi di materiale i tracciati si fermano.
+
+![Due fasce sullo stesso oggetto](docs/strips.png)
+
+La vista usa una copia temporanea della mesh di base. Esci dall’anteprima prima di modificare, salvare o esportare. La visualizzazione legge le facce esistenti. Per un personaggio controlla il percorso degli anelli attorno a occhi e bocca, le pieghe di gomiti e ginocchia e le deformazioni nelle pose effettive. Una patch colorata da sola non certifica la qualità per l’animazione.
+
+## Se QuadriFlow si blocca dopo la separazione
+
+1. Nell’Outliner seleziona la parte estratta, per esempio *Giubbotto*. Se esiste già un risultato con suffisso *_Quad*, riparti dalla parte precedente per conservare i dettagli.
+2. In **N → QuadraFit** premi **Abiti aperti**. Il profilo prepara 4.000 quad, Flusso organico, Asimmetrica, UV, bordi aperti, controllo topologico e ricostruzione volumetrica disattivata. Verifica gli orli, aumenta il budget per dettagli piccoli.
+3. Premi **Retopologia completa**. Se vuoi tentare prima QuadriFlow, selezionalo dopo il profilo e lascia attivo **Recupero parti aperte**. Per una simmetria obbligatoria disattiva il recupero e controlla che il piano attraversi la parte nel punto giusto.
+4. Se la texture mostra linee lungo le isole UV, usa [Ripristina texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh) sul risultato.
+
+| Messaggio | Interpretazione |
+| --- | --- |
+| Bordo lontano dal piano | Un bordo del risultato è troppo lontano dal piano per saldarlo senza rischiare di spostare un orlo. Una manica singola va normalmente lavorata in Asimmetrica. |
+| Topologia cambiata (1, −5, 1) → (1, −4, 2) | Il risultato ha ancora una componente. La caratteristica di Eulero è cambiata e i contorni sono passati da uno a due. Mantieni il controllo topologico. Controlla fori, contatti e aperture sulla parte estratta. |
+| Recupero · Asimmetrica | Il primo calcolo è fallito. QuadraFit è ripartito dalla geometria completa della parte, con controllo topologico attivo, senza tagliare o riflettere la forma. Il pannello indica il motore riuscito. |
+
+Il recupero è previsto sulle superfici aperte. Se anche il recupero fallisce, torna alla selezione e usa **Seleziona buchi interni**. Verifica che strati distinti non condividano vertici. Una chiusura automatica di fori reali può cambiare la topologia prima della verifica del risultato.
+
+| Modello | Punto di partenza |
+| --- | --- |
+| Corpo, mani, viso | Character per il calcolo generico. Tracciati e verifica in posa per i loop anatomici. |
+| Giacca e pantaloni | Abiti aperti. Separa le parti che devono muoversi indipendentemente. |
+| Foglie e petali | Foglie, 900 quad per elemento. Controlla le superfici sottili. Il volume può saldare foglie adiacenti. |
+| Strumenti, orologi e case | Solidi geometrici. Mantieni separati ingranaggi, lancette, infissi e pezzi mobili. Controlla fori e profili. |
 
 ## Prima retopologia
 
@@ -19,7 +53,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrazone-1.1.0.zip) e [QuadraFit 0.9](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrazone-1.1.0.zip) e [QuadraFit 0.10](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrafit-0.10.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 

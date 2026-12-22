@@ -1,0 +1,10 @@
+schema_version = "1.0.0"
+id = "quadratexture"
+version = "1.0.0"
+name = "QuadraTexture"
+tagline = "Reproject base color from an aligned original after remeshing"
+maintainer = "QuadraFit contributors"
+type = "add-on"
+tags = ["Mesh", "Material", "UV"]
+blender_version_min = "4.3.0"
+license = ["SPDX:GPL-3.0-or-later"]

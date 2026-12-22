@@ -77,7 +77,7 @@ class Pairs:
             edge = v.is_boundary and cut and (tree is None or tree.find(v.co)[1])
             if edge:
                 if abs(v.co[axis]) > max(.0003, .7 * max(e.calc_length() for e in v.link_edges)):
-                    raise ValueError("Bordo lontano dal piano. Aumenta il budget o cambia seed")
+                    raise ValueError("Bordo lontano dal piano. Per una parte aperta usa Asimmetrica o Recupero parti aperte")
                 v.co[axis] = 0
                 reflected[v] = v
                 self.seam.append(v)

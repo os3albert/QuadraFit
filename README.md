@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrazone-1.1.0.zip) · [QuadraFit 0.9](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.9.0/downloads/0.9.0/quadrafit-0.9.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[QuadraZone 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrazone-1.1.0.zip) · [QuadraFit 0.10](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadrafit-0.10.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.9.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
+**0.10.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,13 +12,23 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.9.0.zip** dal [pacchetto della versione 0.9.0](downloads/0.9.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.10.0.zip** dal [pacchetto della versione 0.10.0](downloads/0.10.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
+## Texture, patch e parti aperte
+
+**[QuadraTexture 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadratexture-1.0.0.zip)** funziona da solo. Le stesse funzioni sono incluse in **[QuadraClean 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadraclean-1.1.0.zip)**. Conserva il modello originale con UV e immagine. Usa **Voxel + texture su copia** per creare una nuova mesh con il colore riproiettato, oppure **Ripristina texture** sul risultato di un remesh esistente. [Guida alla texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh).
+
+QuadraFit 0.10 aggiunge i profili **Abiti aperti** e **Foglie**. In Object Mode scegli **Patch e flussi**. In Edit Mode seleziona un quad e premi **Flussi del quad attivo**. [Guida illustrata ed errori di QuadriFlow](GUIDA.md#patch-e-flussi).
+
+| Patch della griglia | Due direzioni dal quad bianco |
+| --- | --- |
+| ![Patch colorate](docs/patches.png) | ![Flussi rosso e azzurro](docs/strips.png) |
+
 ## Togliere il reticolo e riunire superfici divise
 
-[Scarica QuadraClean 1.0](https://raw.githubusercontent.com/os3albert/QuadraFit/quadraclean-v1.0.0/downloads/quadraclean-1.0.0/quadraclean-1.0.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
+[Scarica QuadraClean 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.10.0/downloads/0.10.0/quadraclean-1.1.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
 
 QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **Vista pulita**. Per correggere le divisioni della mesh crea una copia con **Salda e leviga** oppure usa **Salda e uniforma densità** per ridistribuire anche i punti. Puoi esportare la sola copia in GLB.
 

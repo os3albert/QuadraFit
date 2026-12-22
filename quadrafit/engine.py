@@ -253,9 +253,35 @@ def measure(bm, tree, samples, target):
 
 def solve(folder):
     cfg = json.loads((folder / "config.json").read_text())
+    try:
+        if cfg.get("plane_miss"):
+            raise ValueError("Il piano non attraversa la parte")
+        return attempt(folder, cfg.copy())
+    except (ValueError, RuntimeError) as exc:
+        if (cfg["rebuild"] == "VOLUME" or not cfg.get("safe_open") or not cfg.get("open_input") or
+                cfg["method"] not in {"AUTO","QUAD","FLOW","CAGE"}):
+            raise
+        reason = str(exc)
+    # Start over from the untouched input. A failed mirrored trial has
+    # already bisected its private mesh, so reusing it would lose one side.
+    (folder / "progress").write_text("Recupero parte aperta · contorni verificati")
+    original_method = cfg["method"]
+    cfg.update(zone=True, method="FLOW", mirror="NONE", boundary=True, rebuild="OFF",
+               strict=True, bias=0., steps=max(4,cfg["steps"]), recovery=True)
+    try:
+        report = attempt(folder, cfg)
+    except (ValueError, RuntimeError) as exc:
+        raise ValueError(f"{reason} | Recupero fallito · {exc}. Riparti dalla parte estratta e controlla i bordi") from exc
+    report["best"]["retry"] = dict(method=original_method, reason=reason)
+    return report
+
+
+def attempt(folder, cfg):
     source = geometry.load(folder / "in.npz")
     (folder / "progress").write_text("Verifica e pulizia mesh")
     topology, tree, samples, mats, inverse, repairs, rebuild = prepare(source, cfg)
+    if cfg["method"]=="FLOW" and cfg.get("zone_input") and topology[2] and cfg["mirror"]=="NONE":
+        cfg["zone"]=True
     field = Surface(folder, inverse, cfg)
     obj = bpy.data.objects.new("QuadraFit", source)
     bpy.context.scene.collection.objects.link(obj)
@@ -320,7 +346,7 @@ def solve(folder):
         methods += [("Flusso organico", i) for i in range(3 if cfg.get("zone") else 1)]
     if cfg["method"] in {"AUTO", "QUAD"}:
         methods += [("QuadriFlow", i) for i in range(cfg["attempts"])]
-    if cfg["method"] in {"AUTO", "CAGE"}:
+    if cfg["method"] in {"AUTO", "CAGE"} or cfg.get("recovery"):
         methods.append(("Gabbia", 0))
     for index, (method, i) in enumerate(methods, 1):
         # A rebuilt sculpt already has a fitted all-quad shell. Avoid full
@@ -329,7 +355,7 @@ def solve(folder):
                 and abs(best["faces"]/target - 1) <= 0.12 and best["rms"] < 0.008
                 and best["shape"] < 0.20 and not best.get("folds") and not best.get("intersections")):
             break
-        if (cfg.get("zone") and best and not best["folds"] and not best["intersections"]
+        if (cfg.get("zone") and best and not best.get("folds") and not best.get("intersections")
                 and not best["changed"] and abs(best["faces"]/target - 1) < .12):
             break
         if method == "Gabbia" and best and abs(best["faces"]/target - 1) < 0.25 and not best["changed"]:
@@ -387,7 +413,7 @@ def solve(folder):
             if pairs:
                 pairs.sync(bm)
             result_signature = signature(bm, "Risultato non valido dopo il calcolo.")
-            if method == "Flusso organico":
+            if method == "Flusso organico" or cfg.get("recovery"):
                 closed = result_signature[0] == 1 and (not result_signature[2] or cfg.get("zone"))
                 folds, crossings, initial = flow.refine_local(bm, closed, cfg.get("zone"))
             if pairs and not topology[2] and result_signature[2]:
@@ -398,12 +424,12 @@ def solve(folder):
             bm.to_mesh(obj.data)
             changed = result_signature != topology
             if changed and cfg["strict"]:
-                raise ValueError(f"Topologia cambiata {topology} → {result_signature}. Prova più quad o disattiva il controllo topologico")
+                raise ValueError(f"Topologia cambiata {topology} → {result_signature}. Prova più quad. Per un capo usa Abiti aperti sulla parte estratta")
             def evaluate():
                 if method == "Sezioni":
                     loft.validate(bm, tree)
                 stats = measure(bm, tree, samples, target)
-                if method == "Flusso organico":
+                if method == "Flusso organico" or cfg.get("recovery"):
                     stats["folds"] = folds
                     stats["intersections"] = crossings
                     stats["initial_intersections"] = initial
@@ -427,7 +453,7 @@ def solve(folder):
             if cfg["steps"]:
                 try:
                     relax(bm, tree, cfg, field, pairs)
-                    if method == "Flusso organico":
+                    if method == "Flusso organico" or cfg.get("recovery"):
                         folds, crossings, initial = flow.refine_local(bm, closed, cfg.get("zone"))
                     if pairs:
                         folds, crossings = refine_pairs(bm, pairs)

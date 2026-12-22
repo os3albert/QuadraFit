@@ -79,6 +79,8 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
                               ("OPTIMAL", "Ottimale", "Confronto automatico, 6000 quad"),
                               ("CHARACTER", "Character", "16000 quad, curvature, UV e pesi"),
                               ("SOLID", "Solidi geometrici", "4000 quad, spigoli e contorni"),
+                              ("PANEL", "Abiti aperti", "Pannelli e maniche, senza specchio né volume"),
+                              ("LEAF", "Foglie", "Lamine aperte, mantiene i bordi e le aperture"),
                               ("FAST", "Bozza", ""), ("ART", "Organico", ""),
                               ("HARD", "Meccanico", ""), ("RIG", "Animazione", "")])
 
@@ -89,6 +91,8 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
             "OPTIMAL": (6000, 2, 3, 0.0, False, False),
             "CHARACTER": (16000, 2, 4, 0.35, False, True),
             "SOLID": (4000, 3, 0, 0.0, True, False),
+            "PANEL": (4000, 3, 4, .15, False, False),
+            "LEAF": (900, 2, 3, .2, False, False),
         }
         if self.mode in presets:
             cfg.target, cfg.attempts, cfg.steps, cfg.curvature, cfg.sharp, cfg.weights = presets[self.mode]
@@ -99,6 +103,12 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
             cfg.resolution = 0
             cfg.paint = cfg.guides = cfg.materials = True
             cfg.uv = self.mode in {"CHARACTER","BIPED"}
+            cfg.cap_mode = "ZONE"
+            if self.mode in {"PANEL", "LEAF"}:
+                cfg.method, cfg.rebuild, cfg.uv, cfg.safe_open = "FLOW", "OFF", True, True
+                cfg.cap_mode = "OFF" if self.mode=="LEAF" else "ZONE"
+                cfg.source_density = .75 if self.mode=="PANEL" else .25
+                cfg.smooth_preview = "OFF"
             if self.mode == "BIPED":
                 cfg.batch = cfg.strict = cfg.paint = cfg.guides = False
                 cfg.rebuild = "OFF"

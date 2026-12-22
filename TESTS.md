@@ -89,6 +89,14 @@ La riparazione geometrica precede il calcolo della firma topologica e agisce sol
 
 La suite completa è stata eseguita su Blender 4.3.2 per Linux. Il test di regressione `tests/holes.py` è stato verificato anche su 5.2.2 LTS con i due ZIP installati e su 5.3.1. Copre isole, rientranze aperte, UV, materiali, cuciture, facce nascoste, soglie, maniche aperte, ostacoli sul piano di chiusura, recupero automatico e riparazione disattivata. In Blender 5.2.2 la verifica interattiva ha usato H, Backspace, H e Invio e il pulsante in Edit Mode su una griglia con tre zone mancanti e un’apertura collegata al bordo.
 
+## QuadraFit 0.10, QuadraClean 1.1 e QuadraTexture 1.0
+
+`tests/recovery.py` verifica una superficie con firma (1, −5, 1) e un pannello fuori dal piano locale. In caso di errore il processo riapre la geometria di ingresso e riprova sulla parte intera. Il controllo confronta componenti, caratteristica di Eulero e contorni rispetto alla superficie di lavoro riparata. La prova verifica anche una lamina curva, una ghiera e un blocco. Sono esempi geometrici, non un test di tutti i tipi di oggetti.
+
+`tests/atlas.py` verifica la direzione delle file di quad, il ripristino della modalità di modifica, il Voxel Remesh con una texture sintetica nota, il trasferimento a una copia senza UV e il mantenimento della sorgente. La rasterizzazione usa un atlante nuovo. Per ogni pixel coperto, una BVH trova il triangolo sorgente più vicino. Le coordinate baricentriche permettono di leggere le UV dei tre angoli del singolo triangolo. La dilatazione riempie solo il margine esterno. Il trasferimento resta sensibile a superfici ravvicinate e alla risoluzione.
+
+Test mirati su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1. Gli ZIP installati e il pannello grafico sono stati verificati con Blender 5.2.2 LTS. Per costruire il plugin autonomo usa `make build`. Vengono inclusi gli stessi moduli atlas.py e surface.py di QuadraClean.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -96,7 +104,7 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.9.0.zip
+blender -b --command extension validate dist/quadrafit-0.10.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
 blender -b --command extension validate dist/quadrazone-1.1.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
@@ -106,6 +114,8 @@ blender -b --factory-startup --python-exit-code 1 -P tests/fragmented.py
 blender -b --factory-startup --python-exit-code 1 -P tests/biped.py
 blender -b --factory-startup --python-exit-code 1 -P tests/ai_parts.py
 blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
+blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
+blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
 ```

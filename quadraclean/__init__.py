@@ -10,6 +10,7 @@ import numpy as np
 from bpy.props import BoolProperty, IntProperty, PointerProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper
 
+from . import atlas
 from .surface import inspect_mesh, read, redistribute
 
 _views = {}
@@ -20,7 +21,12 @@ def forget_views(_):
     _views.clear()
 
 
-class QCSettings(bpy.types.PropertyGroup):
+class OBJECT_OT_qc_texture(atlas.Bake, bpy.types.Operator):
+    bl_idname = "object.qc_texture"
+    settings = "quadraclean"
+
+
+class QCSettings(atlas.Settings, bpy.types.PropertyGroup):
     protect: BoolProperty(
         name="Rispetta materiali",
         default=True,
@@ -311,7 +317,11 @@ class EXPORT_SCENE_OT_qc_glb(bpy.types.Operator, ExportHelper):
 
     @classmethod
     def poll(cls, ctx):
-        return mesh_active(ctx) and ctx.mode == "OBJECT" and "qc_stats" in ctx.object
+        return (
+            mesh_active(ctx)
+            and ctx.mode == "OBJECT"
+            and ("qc_stats" in ctx.object or "qc_atlas" in ctx.object)
+        )
 
     def invoke(self, ctx, event):
         folder = Path(bpy.data.filepath).parent if bpy.data.filepath else Path.home()
@@ -374,6 +384,7 @@ class VIEW3D_PT_quadraclean(bpy.types.Panel):
         layout.label(text="Copia statica · posa visibile", icon="INFO")
         if obj.modifiers or obj.data.shape_keys or obj.vertex_groups:
             layout.label(text="Rig e modificatori restano alla fonte")
+        atlas.draw(layout, obj, cfg, "object.qc_texture")
         layout.prop(cfg, "protect")
         layout.prop(cfg, "crease")
         layout.operator("object.qc_inspect", icon="VIEWZOOM")
@@ -394,7 +405,7 @@ class VIEW3D_PT_quadraclean(bpy.types.Panel):
                 box.label(text="Spigoli non manifold sulla fonte", icon="ERROR")
             if "before" in info:
                 box.label(text=f"Disuniformità   {info['before']:.3f} → {info['after']:.3f}")
-        if "qc_stats" in obj:
+        if "qc_stats" in obj or "qc_atlas" in obj:
             layout.operator("export_scene.qc_glb", icon="EXPORT")
             layout.operator("object.qc_original", icon="LOOP_BACK")
             layout.label(text="Il render usa ancora la fonte")
@@ -402,6 +413,7 @@ class VIEW3D_PT_quadraclean(bpy.types.Panel):
 
 classes = (
     QCSettings,
+    OBJECT_OT_qc_texture,
     VIEW3D_OT_qc_view,
     OBJECT_OT_qc_inspect,
     OBJECT_OT_qc_copy,
