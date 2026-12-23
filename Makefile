@@ -6,7 +6,7 @@ FLAGS = -b --factory-startup --python-exit-code 1
 build:
 	mkdir -p dist
 	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrafit-0.12.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.13.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadrazone --output-dir dist
 	$(BLENDER) -b --command extension validate dist/quadrazone-1.3.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadraclean --output-dir dist
@@ -31,6 +31,7 @@ test:
 	$(BLENDER) $(FLAGS) -P tests/recovery.py
 	$(BLENDER) $(FLAGS) -P tests/seams.py
 	$(BLENDER) $(FLAGS) -P tests/adaptive.py
+	$(BLENDER) $(FLAGS) -P tests/facial.py
 	$(BLENDER) $(FLAGS) -P tests/organic.py
 
 demo:

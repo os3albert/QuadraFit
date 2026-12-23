@@ -1,6 +1,6 @@
 # QuadraClean 1.2 · Pulire un modello importato
 
-[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadraclean-1.2.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
+[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadraclean-1.2.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
 
 Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Python incluso in Blender. Puoi usarla anche senza QuadraFit e QuadraZone.
 
@@ -8,7 +8,7 @@ Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Pyth
 
 ## Ripristinare il colore dopo il remesh
 
-La funzione è inclusa in QuadraClean 1.2 ed è disponibile anche come [QuadraTexture 1.1 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadratexture-1.1.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
+La funzione è inclusa in QuadraClean 1.2 ed è disponibile anche come [QuadraTexture 1.1 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadratexture-1.1.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
 
 **Se hai ancora l’originale e devi fare il Voxel Remesh**
 

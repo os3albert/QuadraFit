@@ -135,6 +135,24 @@ Le prime due righe confrontano configurazioni e passaggi della stessa versione. 
 
 Suite completa su Blender 4.3.2 Linux. ZIP validati e installati in Blender 5.2.2 LTS con prove del pannello, selezione, densità, simmetria, maschere, trasferimento, parti aperte e cuciture. Test adattivi e di zona anche in Blender 5.3.1 Linux. Le forme sintetiche non rappresentano un controllo di rig facciale.
 
+## Anelli e deformazioni del viso · 0.13.0
+
+Il profilo Character con simmetria X stima la posizione della testa e del naso, cerca tre dischi e regolarizza il loro perimetro in base alla valenza prevista. Sostituisce ciascun disco con fasce concentriche e una griglia centrale. La bocca viene adattata anche in profondità. La fase precede il trasferimento di UV e pesi. L’attributo intero per faccia `qf_face_rings` distingue le due orbite e la bocca. L’ultima etichetta di ciascuna regione identifica il centro.
+
+`tests/facial.py` costruisce un personaggio sintetico, sceglie 10.000 quad, simmetria X e un tentativo. Risultato dello ZIP installato in Blender 5.2.2 LTS Linux con 10.150 quad, 120 poli interni, tre fasce per occhio e tre intorno alla bocca. Errori RMS locali in percentuale della diagonale della sorgente, prima e dopo l’inserimento delle fasce sulla stessa griglia.
+
+| Campioni della scultura | Griglia iniziale | Con anelli |
+| --- | ---: | ---: |
+| Occhio sul lato +X | 0,02822% | 0,01748% |
+| Labbra | 0,07822% | 0,02421% |
+| Parte sporgente del naso | 0,11830% | 0,02350% |
+
+Il confronto usa gli stessi vertici sorgente per entrambe le distanze alla superficie. Sul naso si escludono i punti più profondi per limitare la sovrapposizione con la bocca. Le regioni dipendono dalle proporzioni stimate. La misura valuta l’aderenza locale, senza certificare la posizione anatomica dei loop. La tolleranza sul peggioramento locale è lo 0,001% della diagonale. La griglia precedente rimane disponibile se la nuova supera il limite, perde la simmetria, cambia topologia, presenta pieghe o incroci oppure aggiunge oltre l’8% di facce.
+
+Il test percorre ogni fascia attraverso lati opposti, controlla il riflesso di ogni faccia e verifica i colori sull’anteprima temporanea. Su una sfera verifica il ritorno alla griglia di base. Per ciascun occhio simula una chiusura parziale e per la bocca un sollevamento degli angoli, a metà e a piena intensità. In sei prove nessuna piega o intersezione tra facce prive di vertici comuni. L’area orientata proiettata sulle normali di partenza resta sopra il 50% nei quad coinvolti in questa esecuzione. La soglia di regressione è il 25%. La prova non include un rig né una chiusura completa delle palpebre.
+
+Suite completa su Blender 4.3.2 Linux. ZIP validati e installati su Blender 5.2.2 LTS con prove del viso, flusso adattivo, selezione, colore dopo Voxel Remesh, cuciture e parti aperte. Test del viso sullo ZIP anche in Blender 5.3.1 Linux.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -142,7 +160,7 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.12.0.zip
+blender -b --command extension validate dist/quadrafit-0.13.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
 blender -b --command extension validate dist/quadrazone-1.3.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
@@ -155,6 +173,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/zones.py
 blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
 blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
+blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py

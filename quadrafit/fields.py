@@ -43,7 +43,7 @@ def snapshot(mesh, obj, cfg, folder):
     if weights:
         arrays["weights"] = np.asarray(weights, dtype=np.float64)
         cfg["groups"] = names
-    if arrays or cfg.get("source_density") or cfg["curvature"] or (cfg["mirror"] == "NONE" and cfg["bias"]):
+    if arrays or (cfg.get("face_loops") and cfg["mirror"]=="x") or cfg.get("source_density") or cfg["curvature"] or (cfg["mirror"] == "NONE" and cfg["bias"]):
         mesh.calc_loop_triangles()
         tris = np.empty(len(mesh.loop_triangles)*3, dtype=np.int32)
         mesh.loop_triangles.foreach_get("loops", tris)

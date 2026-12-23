@@ -7,6 +7,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import facial
 import adaptive
 import geometry
 import loft
@@ -205,6 +206,74 @@ def measure(bm, tree, samples, target):
             + 60 * rms + 5 * max(errors))
     return dict(cost=cost, faces=count, rms=rms, peak=max(errors),
                 poles=irregular, shape=shape/count)
+
+
+def facial_pass(folder, cfg, field, tree, mats, samples, best):
+    """Only commit the replacement after checking the whole joined mesh."""
+    if best["folds"] or best["intersections"] or best["output"] != (1,2,0):
+        raise ValueError("Serve un guscio chiuso senza fori o incroci")
+    head = facial.Head(tree, field.points, cfg)
+    with np.load(folder / "out.npz") as data:
+        points = data["points"].reshape(-1,3).astype(float)
+        faces = data["loops"].reshape(-1,4)
+    v, f, labels, counts = facial.apply(points, faces, head)
+    if len(f) > len(faces)*1.08:
+        raise ValueError("Aumenta il budget del volto")
+    mesh = bpy.data.meshes.new("Anelli")
+    bm = bmesh.new()
+    try:
+        mesh.from_pydata(v.tolist(), [], f.tolist())
+        mesh.update()
+        if mesh.validate() or len(mesh.polygons) != len(labels):
+            raise ValueError("Patch non valida")
+        bm.from_mesh(mesh)
+        if signature(bm) != best["output"]:
+            raise ValueError("Raccordo del volto non valido")
+        # Pair vertices by exact reflection, without a second cut at the lips.
+        mirror = facial.mirror_indices(v)
+        vertices = list(bm.verts)
+        pairs = symmetry.Pairs.from_indices(vertices, mirror)
+        for _ in range(2):
+            if flow.untangle(bm) == 0:
+                pairs.sync(bm)
+                break
+            pairs.sync(bm)
+        if symmetry.count_folds(bm) or flow.intersections(bm):
+            raise ValueError("Piega o incrocio sul volto")
+        # Face labels follow construction order. Verify winding-independent
+        # correspondence as well as coordinates before accepting the result.
+        face_ids = {tuple(sorted(face)) for face in f}
+        if any(tuple(sorted(face)) not in face_ids for face in mirror[f]):
+            raise ValueError("Flussi non speculari")
+        grid = adaptive.Grid(bm, field, pairs)
+        after = measure(bm, tree, samples, cfg["target"])
+        grid.score(after)
+        adjust_cost(bm, field, after)
+        if after["rms"] > best["rms"] * 1.15 + .00015:
+            raise ValueError("Scostamento globale eccessivo")
+        before_tree = BVHTree.FromPolygons(points.tolist(),faces.tolist())
+        after_tree = BVHTree.FromBMesh(bm)
+        errors = {}
+        for name,center,radii in [("eye",head.eye,(.27,.20)),("mouth",head.lips,(.42,.17)),
+                                  ("nose",head.nose,(.22,.22))]:
+            local = head.samples(center,np.array(radii)*head.width)
+            old,new = [float(np.sqrt(np.mean([surface.find_nearest(t)[3]**2 for t in local])))
+                       for surface in (before_tree,after_tree)]
+            errors[name] = [old,new]
+            if new > old + .00001:
+                raise ValueError("Scostamento locale eccessivo")
+        bm.to_mesh(mesh)
+        indices = [mats[tree.find_nearest(face.center)[2]] for face in mesh.polygons]
+        after.update(facial=counts, facial_rms=errors, pairs=len(pairs.pairs), seam=len(pairs.seam))
+        if after["peak"] > best["peak"]*1.1 + .001:
+            raise ValueError("Scostamento di picco eccessivo")
+        geometry.save(folder / "face.npz",mesh,np.array(indices,dtype=np.int32))
+        np.save(folder / "bands.npy",labels)
+        (folder / "face.npz").replace(folder / "out.npz")
+        return dict(best,**after)
+    finally:
+        bm.free()
+        bpy.data.meshes.remove(mesh)
 
 
 def solve(folder):
@@ -476,6 +545,12 @@ def attempt(folder, cfg):
     if best is None:
         failures = {h["method"]: h["error"] for h in history if "error" in h}
         raise ValueError(" | ".join(f"{m} · {error}" for m, error in failures.items()))
+    if cfg.get("face_loops") and cfg["mirror"] == "x":
+        (folder / "progress").write_text("Verifica anelli occhi e bocca")
+        try:
+            best = facial_pass(folder,cfg,field,tree,mats,samples,best)
+        except (ValueError,RuntimeError) as exc:
+            best = dict(best, facial_skip=str(exc))
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
     return dict(best=best, history=history, repair=repairs, proxy=proxy, inverse=list(inverse.to_scale()),

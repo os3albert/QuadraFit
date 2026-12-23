@@ -1,6 +1,6 @@
-# QuadraFit 0.12 · Guida pratica
+# QuadraFit 0.13 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrafit-0.12.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrafit-0.13.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -17,6 +17,21 @@ Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere p
 ![Comandi del pannello QuadraFit in Blender 5.2.2](docs/adaptive.png)
 
 La densità è una stima geometrica. Il sistema può concentrare vertici anche su una cucitura molto fitta. Dita già fuse, palpebre e contorno delle labbra richiedono un controllo ravvicinato. Per un anello anatomico preciso usa i tratti **Anelli** o una griglia di partenza con i loop voluti. Verifica la deformazione con il rig prima di animare.
+
+## Anelli del viso
+
+1. Parti da un personaggio intero con la testa in alto lungo **Z locale**, il viso verso **−Y locale** e il naso sul piano di simmetria. Scegli **Character** e poi **Simmetria → X**. Usa **Centro mesh** se gli estremi del corpo sono equidistanti dal naso. Se hai centrato l’origine sul naso, usa il piano dell’origine.
+2. Lascia attivo **Anelli occhi e bocca** e premi **Retopologia completa**. Il pannello sul risultato indica quanti giri di quad sono stati inseriti per occhio e per la bocca.
+3. Premi **Patch e flussi** in Object Mode. Segui le fasce turchesi attorno alle orbite e quelle rosa intorno alle labbra. Esci dall’anteprima. In Edit Mode seleziona un quad sulla fascia e premi **Flussi del quad attivo** per verificare il percorso.
+4. Se la posizione è imprecisa, torna alla scultura, apri **Viso · Z su, fronte −Y** e correggi **Semidistanza occhi**, **Altezza occhi** o **Altezza bocca** prima di ricalcolare. Prova **Curva del sorriso** a zero per una bocca dritta. Un valore negativo abbassa gli angoli.
+
+![Anelli del viso su una griglia di prova, a riposo e con occhi socchiusi e sorriso](docs/face-rings.png)
+
+*Griglia sintetica vista di fronte. A destra sono combinate le deformazioni di prova sugli occhi e sugli angoli della bocca. I colori evidenziano solo le regioni ricostruite, comprese le superfici centrali. In Blender anche il resto della mesh appare suddiviso in patch.*
+
+La stima si basa sulla forma della testa e sulla sporgenza del naso. Serve un solo guscio chiuso, privo di fori passanti e interamente a quad dopo la prima fase. Cappelli, occhiali, musi lunghi o una testa isolata possono impedire il riconoscimento. Se compare **Griglia conservata** resta la retopologia di base. Controlla gli assi, leggi il motivo nel pannello e, se i campioni sono insufficienti, aumenta il budget.
+
+Gli anelli possono aggiungere fino all’8% di facce alla prima griglia e aumentare il numero di poli. Per confrontare le soluzioni ricalcola sull’originale con **Anelli occhi e bocca** disattivato. Verifica le pieghe con le tue pose. Il profilo Character lascia la superficie chiusa, senza apertura delle palpebre, cavità orale o rig facciale. Le deformazioni illustrate fanno parte dei test.
 
 ## Patch e flussi
 
@@ -79,7 +94,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrazone-1.3.0.zip) e [QuadraFit 0.12](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.12.0/downloads/0.12.0/quadrafit-0.12.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrazone-1.3.0.zip) e [QuadraFit 0.13](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrafit-0.13.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 

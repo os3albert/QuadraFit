@@ -22,6 +22,10 @@ class QFSettings(bpy.types.PropertyGroup):
         ("CAGE", "Gabbia", "Riduce e suddivide i poligoni su forme ramificate o con bordi aperti"),
         ("QUAD", "QuadriFlow", "Confronta solo varianti di QuadriFlow"),
         ("FLOW", "Flusso organico", "Accoppia triangoli e adatta griglie di quad su più livelli")])
+    face_loops: BoolProperty(name="Anelli occhi e bocca",default=False,
+        description="Personaggio intero, Z in alto e volto verso −Y. Inserisce anelli sulla griglia simmetrica X se le verifiche passano")
+    lip_curve: FloatProperty(name="Curva del sorriso",default=.06,min=-.1,max=.12,
+        description="Sposta gli angoli della bocca in proporzione alla semilarghezza della testa")
     thumb: BoolProperty(name="Pollici separati", default=True)
     chin: FloatProperty(name="Mento", description="Altezza normalizzata tra −1 e 1, zero per la stima",
                         min=0, max=.8, default=0)
@@ -176,6 +180,10 @@ class Job:
             mesh.transform(Matrix.Translation(self.offset) @ Matrix.Diagonal(Vector(report["inverse"])).to_4x4())
             mesh.polygons.foreach_set("use_smooth", np.full(len(mesh.polygons), not self.cfg["sharp"]))
             mesh.update()
+            if report["best"].get("facial"):
+                groups = np.load(self.folder / "bands.npy",allow_pickle=False)
+                layer = mesh.attributes.new("qf_face_rings","INT","FACE")
+                layer.data.foreach_set("value",groups)
             mesh.name = self.source.name + "_Quad"
             obj = bpy.data.objects.new(mesh.name, mesh)
             context.collection.objects.link(obj)
@@ -270,6 +278,8 @@ class OBJECT_OT_quadrafit(bpy.types.Operator):
                     tests = json.loads(context.object["qf_pose_report"])
                     failed = sum(bool(t["hits"] or t["concave"] or t["extreme"]) for t in tests)
                     self.report({'WARNING'} if failed else {'INFO'}, f"Bipede FK · {failed} pose da verificare su {len(tests)}")
+                if stats.get("facial_skip"):
+                    self.report({'WARNING'}, "Griglia conservata · " + stats["facial_skip"])
                 if stats.get("before_mirror"):
                     self.report({'WARNING'}, "Fori diversi sui due lati · Riprodotta la metà positiva")
                 if stats["changed"]:
@@ -413,6 +423,14 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
             if cfg.mirror != "NONE":
                 layout.prop(cfg, "plane")
                 layout.label(text=f"Metà +{cfg.mirror.upper()} riflessa sul lato negativo", icon='INFO')
+            if cfg.mirror == "x":
+                layout.prop(cfg,"face_loops")
+                if cfg.face_loops:
+                    header, body = layout.panel("qf_facial",default_closed=True)
+                    header.label(text="Viso · Z su, fronte −Y")
+                    if body:
+                        for key in ("eye_spacing","eye_height","lip_height","lip_curve"):
+                            body.prop(cfg,key)
             if not cfg.steps and (cfg.source_density or cfg.curvature):
                 layout.label(text="Rilassamento a zero", icon='INFO')
         if cfg.method == 'BIPED':
@@ -518,6 +536,12 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 report = json.loads(obj["quadrafit_stats"])
                 stats = report["best"]
                 box = layout.box()
+                if stats.get("facial"):
+                    loops = stats["facial"]
+                    box.label(text=f"Anelli per occhio {loops['eye']} · Bocca {loops['mouth']}")
+                if stats.get("facial_skip"):
+                    box.label(text="Anelli viso non applicati",icon="INFO")
+                    box.label(text=stats["facial_skip"])
                 if "flow_angle" in stats:
                     box.label(text=f"Deviazione file · {stats['flow_angle']:.1f}°")
                 if "seam_angle" in stats:

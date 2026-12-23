@@ -100,6 +100,10 @@ class OBJECT_OT_qf_preset(bpy.types.Operator):
             cfg.mirror = 'NONE'
             cfg.repair = cfg.boundary = cfg.strict = True
             cfg.rebuild = 'OFF' if cfg.sharp else 'AUTO'
+            cfg.face_loops = self.mode == "CHARACTER"
+            if cfg.face_loops:
+                for key in ("eye_spacing","eye_height","lip_height","lip_curve"):
+                    cfg.property_unset(key)
             cfg.resolution = 296 if self.mode == "CHARACTER" else 0
             cfg.source_density = {"CHARACTER": .85, "OPTIMAL": .55}.get(self.mode, 0.)
             cfg.smooth_preview = "AUTO"

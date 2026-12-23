@@ -113,6 +113,12 @@ def strips(mesh, width, seed=None, respect_seams=True):
             counts.append(len(band) - 1)
             closed.append(int(circuit))
         rgb[seed] = (1, 1, 1, 1)
+    groups = mesh.attributes.get("qf_face_rings")
+    if seed is None and groups and groups.domain == "FACE" and groups.data_type == "INT":
+        tags = array(groups.data,"value")
+        for group, color in enumerate(((.06,.7,.65),(.06,.7,.65),(.92,.26,.4))):
+            selected = (tags > group*10) & (tags < (group+1)*10) & (size == 4)
+            rgb[selected,:3] = np.asarray(color) * np.where(tags[selected,None]%2,1.,.75)
     return rgb[owner], patches, int((size != 4).sum()), counts, closed
 
 

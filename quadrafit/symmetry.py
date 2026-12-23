@@ -97,6 +97,14 @@ class Pairs:
             bm.faces.new([reflected[v] for v in reversed(list(f.verts))])
         bm.normal_update()
 
+    @classmethod
+    def from_indices(cls, vertices, mirror):
+        result = cls.__new__(cls)
+        result.axis = 0
+        result.seam = [v for v in vertices if v.co.x == 0]
+        result.pairs = [(v,vertices[mirror[i]]) for i,v in enumerate(vertices) if v.co.x > 0]
+        return result
+
     def sync(self, bm):
         if len(self.seam) + 2 * len(self.pairs) != len(bm.verts):
             raise ValueError("Giunzione non manifold. Cambia budget o seed")
