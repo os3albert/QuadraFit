@@ -98,11 +98,11 @@ class Pairs:
         bm.normal_update()
 
     @classmethod
-    def from_indices(cls, vertices, mirror):
+    def from_indices(cls, vertices, mirror, axis=0):
         result = cls.__new__(cls)
-        result.axis = 0
-        result.seam = [v for v in vertices if v.co.x == 0]
-        result.pairs = [(v,vertices[mirror[i]]) for i,v in enumerate(vertices) if v.co.x > 0]
+        result.axis = axis
+        result.seam = [v for v in vertices if v.co[axis] == 0]
+        result.pairs = [(v,vertices[mirror[i]]) for i,v in enumerate(vertices) if v.co[axis] > 0]
         return result
 
     def sync(self, bm):

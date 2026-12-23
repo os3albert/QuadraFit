@@ -79,6 +79,7 @@ class Grid:
         d, e = self.directions(self.points(), self.normals())
         angles = np.degrees(np.arccos((-d * e).sum(axis=1).clip(-1, 1)))
         stats["flow_angle"] = float(angles.mean())
+        stats["flow_p95"] = float(np.percentile(angles, 95))
         stats["cost"] += 0.018 * stats["flow_angle"]
         if self.seam.any():
             cross = self.seam[self.rows[1]]
@@ -192,3 +193,79 @@ class Grid:
                 break
             xyz = next_xyz
         return step + 1
+
+    def fair_positions(self, protected, steps, pairs):
+        """Diffuse changes of direction along actual edge rows in the tangent plane."""
+        base = self.points()
+        xyz = base.copy()
+        n = self.normals()
+        free = self.free & self.regular & ~protected
+        if pairs:
+            pos = np.array([a.index for a, b in pairs.pairs], dtype=int)
+            neg = np.array([b.index for a, b in pairs.pairs], dtype=int)
+
+            def sync(points):
+                points[neg] = points[pos]
+                points[neg, self.axis] *= -1
+                return points
+
+        q = base[self.faces]
+
+        def corners(p):
+            edges = p - np.roll(p, 1, axis=1)
+            turns = np.cross(edges, np.roll(edges, -1, axis=1))
+            return turns, np.linalg.norm(edges, axis=2)
+
+        turns, lengths = corners(q)
+        limit = np.full(len(base), np.inf)
+        np.minimum.at(
+            limit, self.ids, np.minimum(lengths, np.roll(lengths, -1, axis=1)).ravel()
+        )
+        fn = unit(turns.sum(1))
+        free[self.faces[(n[self.faces] * fn[:, None, :]).sum(2).min(1) < 0.84]] = False
+        if pairs:
+            free[pos] &= ~protected[neg] & (base[pos, self.axis] > 0.21 * limit[pos])
+        det = (turns * fn[:, None, :]).sum(2)
+        angles = det / (lengths * np.roll(lengths, -1, axis=1)).clip(1e-22)
+        area = det.sum(1)
+        a, b, c = self.rows
+        for _ in range(steps):
+            d, e = self.directions(xyz, n)
+            # d+e is zero on a straight row, even with nonuniform spacing.
+            # Distribute its correction across the full three-vertex stencil.
+            residual = (d + e) * limit[b, None]
+            move = np.zeros_like(base)
+            np.add.at(move, b, 0.16 * residual)
+            np.add.at(move, a, -0.05 * residual)
+            np.add.at(move, c, -0.05 * residual)
+            offset = xyz - base
+            move -= 0.035 * offset
+            move -= n * (move * n).sum(1, keepdims=True)
+            move[~free] = 0
+            move[self.seam, self.axis] = 0
+            shift = offset + move
+            xyz = (
+                base
+                + shift
+                * np.minimum(
+                    1, 0.20 * limit / np.linalg.norm(shift, axis=1).clip(1e-16)
+                )[:, None]
+            )
+            if pairs:
+                sync(xyz)
+        for _ in range(5):
+            turn, edge = corners(xyz[self.faces])
+            signed = (turn * fn[:, None, :]).sum(2)
+            sine = signed / (edge * np.roll(edge, -1, axis=1)).clip(1e-22)
+            bad = (sine < np.minimum(0.35, angles * 0.88)).any(1) | (
+                abs(signed.sum(1) - area) > 0.17 * area
+            )
+            if not bad.any():
+                return xyz
+            locked = np.zeros(len(base), bool)
+            locked[self.faces[bad]] = True
+            if pairs:
+                locked[pos] |= locked[neg]
+                locked[neg] = locked[pos]
+            xyz[locked] = base[locked]
+        raise ValueError("Quad troppo compressi")

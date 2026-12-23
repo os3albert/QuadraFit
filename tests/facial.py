@@ -84,6 +84,11 @@ assert (
     best["folds"] == best["intersections"] == 0 and best["original"] == best["output"]
 )
 assert all(new <= old + 0.00001 for old, new in best["facial_rms"].values())
+# Check the actual finished grid, including the transitions around the rings.
+baseline = best["fairing"]["before"]
+assert best["flow_angle"] < baseline["flow_angle"]
+assert best["flow_p95"] <= baseline["flow_p95"]
+assert best["seam_angle"] <= baseline["seam_angle"] + .001
 mesh = out.data
 coords = {tuple(v.co): v.index for v in mesh.vertices}
 mirror = [coords[(-v.co.x, v.co.y, v.co.z)] for v in mesh.vertices]

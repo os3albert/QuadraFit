@@ -1,6 +1,6 @@
-# QuadraFit 0.13 · Guida pratica
+# QuadraFit 0.14 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrafit-0.13.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrafit-0.14.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -17,6 +17,23 @@ Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere p
 ![Comandi del pannello QuadraFit in Blender 5.2.2](docs/adaptive.png)
 
 La densità è una stima geometrica. Il sistema può concentrare vertici anche su una cucitura molto fitta. Dita già fuse, palpebre e contorno delle labbra richiedono un controllo ravvicinato. Per un anello anatomico preciso usa i tratti **Anelli** o una griglia di partenza con i loop voluti. Verifica la deformazione con il rig prima di animare.
+
+## Rifinitura dei flussi
+
+Scegli **Character** o **Ottimale** e premi **Retopologia completa**. Per un busto simmetrico scegli **X** dopo aver applicato il profilo. La rifinitura scorre lungo le file di spigoli della griglia finale, dopo gli eventuali anelli del viso e prima di trasferire UV e pesi. Non richiede un motore o un comando separato.
+
+![Confronto delle stesse file su una manica piegata a 90 gradi](docs/fairing.png)
+
+*La prova usa 560 quad. Le fasce evidenziano le stesse file della manica in due versioni. Il disegno mostra la flessione a 90°. I valori sotto ciascun disegno misurano la regolarità in posizione di riposo.*
+
+### Come controllare il risultato
+
+1. Leggi **Deviazione file** e **95° percentile**. Il primo valore è la media degli angoli di deviazione sul piano tangente. Il secondo è il valore sotto il quale ricade il 95% delle misure. Una media bassa può nascondere una piega localizzata. I poli e i vertici di bordo sono esclusi.
+2. Quando compare **Flusso finale**, confronta i valori prima e dopo la rifinitura. Se l’algoritmo scarta la variante, rimane la griglia precedente. Il passaggio richiede almeno quattro passi di **Rilassamento**. Si arresta sulle griglie già regolari o con problemi geometrici e viene saltato con guide attive o conservazione degli spigoli netti.
+3. Controlla **Patch e flussi** da davanti, di lato e in tre quarti. In Edit Mode scegli un quad vicino a un gomito e usa **Flussi del quad attivo**. Le file devono accompagnare la piega. Esamina i poli e verifica che le parti interne non si schiaccino quando ruoti il braccio.
+4. Sul tuo rig prova almeno la posizione di riposo, una posa intermedia e la flessione massima prevista. Controlla anche il lato opposto. Un angolo basso da solo non dimostra che la mano o la spalla si deformino bene.
+
+La rifinitura muove i vertici senza cambiare i collegamenti. Mantiene fermi contorni aperti, poli, confini tra materiali e anelli facciali generati con la fascia adiacente. Se un loop segue il percorso sbagliato, usa le guide o disegna gli anelli sulla scultura. [Metodo, fonti e prove](TESTS.md#rifinitura-delle-file)
 
 ## Anelli del viso
 
@@ -94,7 +111,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrazone-1.3.0.zip) e [QuadraFit 0.13](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrafit-0.13.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrazone-1.3.0.zip) e [QuadraFit 0.14](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrafit-0.14.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 

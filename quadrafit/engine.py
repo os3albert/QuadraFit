@@ -253,15 +253,11 @@ def facial_pass(folder, cfg, field, tree, mats, samples, best):
             raise ValueError("Scostamento globale eccessivo")
         before_tree = BVHTree.FromPolygons(points.tolist(),faces.tolist())
         after_tree = BVHTree.FromBMesh(bm)
-        errors = {}
-        for name,center,radii in [("eye",head.eye,(.27,.20)),("mouth",head.lips,(.42,.17)),
-                                  ("nose",head.nose,(.22,.22))]:
-            local = head.samples(center,np.array(radii)*head.width)
-            old,new = [float(np.sqrt(np.mean([surface.find_nearest(t)[3]**2 for t in local])))
-                       for surface in (before_tree,after_tree)]
-            errors[name] = [old,new]
-            if new > old + .00001:
-                raise ValueError("Scostamento locale eccessivo")
+        old = face_errors(head,before_tree)
+        new = face_errors(head,after_tree)
+        errors = {k:[old[k],new[k]] for k in old}
+        if any(new[k] > old[k]+.00001 for k in old):
+            raise ValueError("Scostamento locale eccessivo")
         bm.to_mesh(mesh)
         indices = [mats[tree.find_nearest(face.center)[2]] for face in mesh.polygons]
         after.update(facial=counts, facial_rms=errors, pairs=len(pairs.pairs), seam=len(pairs.seam))
@@ -274,6 +270,122 @@ def facial_pass(folder, cfg, field, tree, mats, samples, best):
     finally:
         bm.free()
         bpy.data.meshes.remove(mesh)
+
+
+def finish_rows(folder, cfg, field, tree, samples, best):
+    """Refine the winner only. Leave its archive untouched until all checks pass."""
+    if (
+        cfg["steps"] < 4
+        or cfg["sharp"]
+        or field.guide
+        or best["folds"]
+        or best["intersections"]
+        or best.get("flow_angle", 0) < 0.05
+    ):
+        return best
+    started = perf_counter()
+    mesh = geometry.load(folder / "out.npz")
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.normal_update()
+        pairs = None
+        if cfg["mirror"] != "NONE":
+            axis = "xyz".index(cfg["mirror"])
+            vertices = list(bm.verts)
+            points = np.array([v.co[:] for v in vertices])
+            mirror = facial.mirror_indices(points, axis)
+            pairs = symmetry.Pairs.from_indices(vertices, mirror, axis)
+        grid = adaptive.Grid(bm, field, pairs)
+        protected = np.zeros(len(bm.verts), bool)
+        for e in bm.edges:
+            if (
+                len(e.link_faces) == 2
+                and e.link_faces[0].material_index != e.link_faces[1].material_index
+            ):
+                for v in e.verts:
+                    protected[v.index] = True
+        if best.get("facial"):
+            head = facial.Head(tree, field.points, cfg)
+            bands = np.load(folder / "bands.npy", allow_pickle=False)
+            protected[grid.faces[bands > 0]] = True
+            xyz = grid.points()
+            protected |= (
+                np.linalg.norm(xyz[:, [0, 2]] - head.nose, axis=1) < 0.28 * head.width
+            ) & (xyz[:, 1] < head.limit)
+            protected[grid.faces[protected[grid.faces].any(1)]] = True
+        steps = min(6, cfg["steps"])
+        xyz = grid.fair_positions(protected, steps, pairs)
+        if not np.isfinite(xyz).all():
+            raise ValueError("Coordinate non valide")
+        for v, p in zip(grid.verts, xyz):
+            v.co = p
+        if pairs:
+            pairs.sync(bm)
+        else:
+            bm.normal_update()
+        if symmetry.count_folds(bm) or flow.intersections(bm):
+            raise ValueError("Pieghe o contatti")
+        result = measure(bm, tree, samples, cfg["target"])
+        grid.score(result)
+        adjust_cost(bm, field, result)
+        if (
+            result["flow_angle"] >= best["flow_angle"]
+            or result["flow_p95"] > best["flow_p95"]
+            or result.get("seam_angle", 0) > best.get("seam_angle", 0) + 0.001
+            or result["shape"] > best["shape"] + 0.0001
+            or result.get("area_error", 0) > best.get("area_error", 0) * 1.02 + 0.001
+            or result["rms"] > best["rms"] * 1.005 + 0.000003
+            or result["peak"] > best["peak"] * 1.005 + 0.00001
+        ):
+            raise ValueError("Qualità della griglia precedente migliore")
+        if best.get("facial"):
+            errors = face_errors(head, BVHTree.FromBMesh(bm))
+            if any(
+                errors[k] > pair[1] + 1e-7 for k, pair in best["facial_rms"].items()
+            ):
+                raise ValueError("Perdita di dettaglio sul viso")
+            result["facial_rms"] = {
+                k: [pair[0], errors[k]] for k, pair in best["facial_rms"].items()
+            }
+        # No connectivity or face order changes. Preserve material slots and labels.
+        mesh.vertices.foreach_set("co", grid.points().astype(np.float32).ravel())
+        geometry.save(folder / "rows.npz", mesh)
+        (folder / "rows.npz").replace(folder / "out.npz")
+        result["fairing"] = dict(
+            steps=steps,
+            seconds=round(perf_counter() - started, 3),
+            before={
+                k: best[k]
+                for k in (
+                    "flow_angle",
+                    "flow_p95",
+                    "seam_angle",
+                    "rms",
+                    "shape",
+                    "area_error",
+                )
+                if k in best
+            },
+        )
+        return dict(best, **result)
+    finally:
+        bm.free()
+        bpy.data.meshes.remove(mesh)
+
+
+def face_errors(head, surface):
+    errors = {}
+    for name, center, radii in [
+        ("eye", head.eye, (0.27, 0.20)),
+        ("mouth", head.lips, (0.42, 0.17)),
+        ("nose", head.nose, (0.22, 0.22)),
+    ]:
+        local = head.samples(center, np.array(radii) * head.width)
+        errors[name] = float(
+            np.sqrt(np.mean([surface.find_nearest(t)[3] ** 2 for t in local]))
+        )
+    return errors
 
 
 def solve(folder):
@@ -551,6 +663,11 @@ def attempt(folder, cfg):
             best = facial_pass(folder,cfg,field,tree,mats,samples,best)
         except (ValueError,RuntimeError) as exc:
             best = dict(best, facial_skip=str(exc))
+    (folder / "progress").write_text("Controllo finale dei flussi")
+    try:
+        best = finish_rows(folder,cfg,field,tree,samples,best)
+    except (ValueError,RuntimeError) as exc:
+        best = dict(best, fairing_skip=str(exc))
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
     return dict(best=best, history=history, repair=repairs, proxy=proxy, inverse=list(inverse.to_scale()),

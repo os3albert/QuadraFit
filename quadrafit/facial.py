@@ -349,14 +349,16 @@ def make_patch(v, f, head, center, extent, mouth):
     return sel, verts, polygons, labels, count
 
 
-def mirror_indices(v):
+def mirror_indices(v, axis=0):
     coords = {tuple(x): i for i, x in enumerate(v)}
     if len(coords) != len(v):
         raise ValueError("Vertici sovrapposti")
+    reflected = v.copy()
+    reflected[:, axis] *= -1
     try:
-        return np.array([coords[(-x, y, z)] for x, y, z in v])
+        return np.array([coords[tuple(x)] for x in reflected])
     except KeyError as exc:
-        raise ValueError("Simmetria del volto incompleta") from exc
+        raise ValueError("Simmetria incompleta") from exc
 
 
 def apply(points, faces, head):

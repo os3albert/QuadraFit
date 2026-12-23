@@ -544,6 +544,11 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text=stats["facial_skip"])
                 if "flow_angle" in stats:
                     box.label(text=f"Deviazione file · {stats['flow_angle']:.1f}°")
+                if "flow_p95" in stats:
+                    box.label(text=f"95° percentile · {stats['flow_p95']:.1f}°")
+                if "fairing" in stats:
+                    old = stats["fairing"]["before"]["flow_angle"]
+                    box.label(text=f"Flusso finale · {old:.2f}° → {stats['flow_angle']:.2f}°")
                 if "seam_angle" in stats:
                     box.label(text=f"Giunzione · {stats['seam_angle']:.1f}°")
                 if stats.get("before_mirror"):

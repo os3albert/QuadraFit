@@ -1,8 +1,8 @@
 # QuadraFit • Retopologia per Blender
 
-[QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrazone-1.3.0.zip) · [QuadraFit 0.13](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadrafit-0.13.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
+[QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrazone-1.3.0.zip) · [QuadraFit 0.14](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrafit-0.14.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
-**0.13.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
+**0.14.0 beta** · Blender 4.3+ · Verificato su Linux con Blender 4.3.2, 5.2.2 LTS e 5.3.1 · GPL-3.0-or-later
 
 Genera quad su un modello intero con **Retopologia completa** oppure disegna dove devono passare gli anelli. La mesh originale rimane nella scena. Il calcolo è locale.
 
@@ -12,11 +12,17 @@ Genera quad su un modello intero con **Retopologia completa** oppure disegna dov
 
 ## Installazione
 
-1. Scarica **quadrafit-0.13.0.zip** dal [pacchetto della versione 0.13.0](downloads/0.13.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
+1. Scarica **quadrafit-0.14.0.zip** dal [pacchetto della versione 0.14.0](downloads/0.14.0). Lascia il file compresso. Gli archivi Source code contengono l'intero progetto e servono allo sviluppo.
 2. In Blender apri **Edit → Preferences → Get Extensions**, usa il menu in alto a destra e scegli **Install from Disk**. Seleziona lo ZIP e abilita l'estensione.
 3. In **Object Mode** seleziona una mesh, porta il mouse nella vista 3D e premi **N**. Apri **QuadraFit**.
 
-## Novità della versione 0.13
+## Novità della versione 0.14
+
+**Retopologia completa** ora rifinisce le file sulla mesh finale. Il pannello mostra la deviazione media e il 95° percentile. Sulla manica di prova la media scende da 3,82° a 1,64° lasciando invariati tutti i collegamenti. [Come leggere il risultato](GUIDA.md#rifinitura-dei-flussi) · [Metodo e fonti](TESTS.md#rifinitura-delle-file)
+
+[![Manica piegata prima e dopo la rifinitura](docs/fairing.png)](GUIDA.md#rifinitura-dei-flussi)
+
+## Anelli del viso
 
 Con **Character → Simmetria X → Anelli occhi e bocca**, **Retopologia completa** raccorda le fasce del viso alla griglia del corpo. Se le verifiche falliscono conserva la griglia iniziale. La funzione è pensata per personaggi interi in verticale, rivolti verso −Y. [Impostazioni e limiti](GUIDA.md#anelli-del-viso) · [Misure e prove in posa](TESTS.md#anelli-e-deformazioni-del-viso--0130)
 
@@ -32,7 +38,7 @@ Con **Character → Simmetria X → Anelli occhi e bocca**, **Retopologia comple
 
 ## Texture, patch e parti aperte
 
-**[QuadraTexture 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadratexture-1.1.0.zip)** funziona da solo. Le stesse funzioni sono incluse in **[QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadraclean-1.2.0.zip)**. Conserva il modello originale con UV e immagine. Usa **Voxel + texture su copia** per creare una nuova mesh con il colore riproiettato, oppure **Ripristina texture** sul risultato di un remesh esistente. [Guida alla texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh).
+**[QuadraTexture 1.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadratexture-1.1.0.zip)** funziona da solo. Le stesse funzioni sono incluse in **[QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadraclean-1.2.0.zip)**. Conserva il modello originale con UV e immagine. Usa **Voxel + texture su copia** per creare una nuova mesh con il colore riproiettato, oppure **Ripristina texture** sul risultato di un remesh esistente. [Guida alla texture](QUADRACLEAN.md#ripristinare-il-colore-dopo-il-remesh).
 
 QuadraFit offre i profili **Abiti** e **Foglie**. In Object Mode scegli **Patch e flussi**. In Edit Mode seleziona un quad e premi **Flussi del quad attivo**. [Guida illustrata ed errori di QuadriFlow](GUIDA.md#patch-e-flussi).
 
@@ -42,7 +48,7 @@ QuadraFit offre i profili **Abiti** e **Foglie**. In Object Mode scegli **Patch 
 
 ## Togliere il reticolo e riunire superfici divise
 
-[Scarica QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.13.0/downloads/0.13.0/quadraclean-1.2.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
+[Scarica QuadraClean 1.2](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadraclean-1.2.0.zip) · [Guida alla pulizia dei GLB](QUADRACLEAN.md)
 
 QuadraClean è un’estensione separata. In **N → QuadraClean** prova prima **Vista pulita**. Per correggere le divisioni della mesh crea una copia con **Salda e leviga** oppure usa **Salda e uniforma densità** per ridistribuire anche i punti. Puoi esportare la sola copia in GLB.
 

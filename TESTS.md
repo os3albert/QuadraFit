@@ -153,6 +153,33 @@ Il test percorre ogni fascia attraverso lati opposti, controlla il riflesso di o
 
 Suite completa su Blender 4.3.2 Linux. ZIP validati e installati su Blender 5.2.2 LTS con prove del viso, flusso adattivo, selezione, colore dopo Voxel Remesh, cuciture e parti aperte. Test del viso sullo ZIP anche in Blender 5.3.1 Linux.
 
+## Rifinitura delle file
+
+### Versione 0.14.0
+
+Due letture hanno orientato il lavoro.
+
+- [Jakob e altri, Instant Field-Aligned Meshes, 2015](https://rgl.epfl.ch/publications/Jakob2015Instant). Il lavoro ottimizza orientamento e posizione in campi locali. Qui le direzioni derivano da spigoli già collegati. Non vengono estratti campi globali né cambiati i poli.
+- [libigl, Biharmonic Surfaces e Biharmonic Deformation Fields](https://libigl.github.io/tutorial/#biharmonic-surfaces). La trattazione illustra la perdita di dettagli quando si regolarizza direttamente la superficie. QuadraFit limita gli spostamenti rispetto alla posizione di riposo e blocca i vertici vincolati. Il calcolo è un’iterazione locale originale, senza risolutore biarmonico o codice di terzi incorporato.
+
+Per ciascuna delle due file che attraversano un vertice interno di valenza quattro si proiettano le direzioni uscenti sul piano tangente. La deviazione è l’angolo tra la prima direzione invertita e la seconda. La somma dei versori si annulla quando gli spigoli sono allineati anche se hanno lunghezze diverse. La correzione coinvolge il centro e i due vicini, con un richiamo verso la posizione iniziale. Si eseguono al massimo sei passi sulla sola griglia vincente. Il movimento è limitato al 20% dello spigolo incidente più corto. Le coppie speculari sono aggiornate insieme.
+
+I controlli locali bloccano i vertici dei quad che perdono troppa area proiettata o comprimono gli angoli. Dopo il controllo di pieghe e intersezioni si accetta il risultato solo se migliora la media e non aumenta il 95° percentile. Si controllano anche la giunzione, la forma dei quad, l’errore di densità, le distanze dalla scultura e, quando presenti, i campioni del viso. Per la distanza RMS globale il limite è il valore precedente moltiplicato per 1,005 più 0,000003 della diagonale. Le soglie sono scelte di progetto. Non esiste un singolo valore che garantisca una deformazione professionale.
+
+### Prova di flessione
+
+`tests/fairing.py` isola la fase finale su una manica aperta con 20 vertici per anello, 28 intervalli e una perturbazione periodica. A parità di vertici e collegamenti, con Blender 5.2.2 LTS Linux si ottengono queste misure in posizione di riposo.
+
+| Misura | Prima | Dopo |
+| --- | ---: | ---: |
+| Deviazione media | 3,82° | 1,64° |
+| 95° percentile | 14,34° | 5,66° |
+| Media sulla giunzione X | 5,95° | 2,53° |
+
+La prova ripete il calcolo senza simmetria e con X, Y e Z. Verifica i vertici bloccati, i contorni e le coppie riflesse. Applica poi una piega analitica a 30°, 60° e 90° prima e dopo la rifinitura. Nessun quad concavo e nessuna intersezione rilevata tra facce prive di vertici comuni. A 90° dopo la rifinitura il volume resta al 99,85% del riposo e il rapporto minimo di area è circa il 55%. Le chiusure alle estremità sono temporanee per il test. La prova non simula un’articolazione anatomica con pesi di skinning.
+
+`tests/facial.py` controlla la media e il percentile anche sulla griglia finale con anelli, prima delle sei deformazioni del viso. Test mirati in Blender 4.3.2, 5.2.2 LTS e 5.3.1 su Linux.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -160,7 +187,7 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.13.0.zip
+blender -b --command extension validate dist/quadrafit-0.14.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
 blender -b --command extension validate dist/quadrazone-1.3.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
@@ -174,6 +201,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
 blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
+blender -b --factory-startup --python-exit-code 1 -P tests/fairing.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
