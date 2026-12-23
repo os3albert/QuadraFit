@@ -76,7 +76,13 @@ class Grid:
     def score(self, stats):
         if not self.rows.size:
             return
-        d, e = self.directions(self.points(), self.normals())
+        xyz = self.points()
+        a, b, c = self.rows
+        left, right = [np.linalg.norm(xyz[q] - xyz[b], axis=1) for q in (a, c)]
+        mismatch = abs(left - right) / (left + right).clip(1e-14)
+        stats["spacing_error"] = float(mismatch.mean())
+        stats["spacing_p95"] = float(np.percentile(mismatch, 95))
+        d, e = self.directions(xyz, self.normals())
         angles = np.degrees(np.arccos((-d * e).sum(axis=1).clip(-1, 1)))
         stats["flow_angle"] = float(angles.mean())
         stats["flow_p95"] = float(np.percentile(angles, 95))
@@ -234,10 +240,42 @@ class Grid:
             # d+e is zero on a straight row, even with nonuniform spacing.
             # Distribute its correction across the full three-vertex stencil.
             residual = (d + e) * limit[b, None]
+            # Give gentle turns and mid-size kinks priority over abrupt creases.
+            bend = np.linalg.norm(d + e, axis=1)
+            residual *= (
+                1
+                + 0.46 * np.exp(-((bend / 0.07) ** 2))
+                + 0.85 * np.exp(-(((bend - 0.18) / 0.095) ** 2))
+            )[:, None]
             move = np.zeros_like(base)
-            np.add.at(move, b, 0.16 * residual)
-            np.add.at(move, a, -0.05 * residual)
-            np.add.at(move, c, -0.05 * residual)
+            np.add.at(move, b, 0.118 * residual)
+            np.add.at(move, a, -0.027 * residual)
+            np.add.at(move, c, -0.027 * residual)
+            # Equalize spacing along each row, independently of its crossing.
+            direction = unit(e - d)
+            span = np.linalg.norm(xyz[c] - xyz[b], axis=1) - np.linalg.norm(
+                xyz[a] - xyz[b], axis=1
+            )
+            lateral = np.zeros_like(base)
+            np.add.at(
+                lateral,
+                b,
+                0.05
+                * direction
+                * np.clip(span, -0.33 * limit[b], 0.33 * limit[b])[:, None],
+            )
+            lateral[~free] = 0
+            if pairs:
+                lateral[self.seam, self.axis] = 0
+                sync(lateral)
+            # Diffuse along adjacent rows so a correction cannot kink a crossing.
+            for _ in range(3):
+                block = lateral[self.faces]
+                lateral = (
+                    self.sum((block + np.roll(block, 1, axis=1)) * 0.5)
+                    / self.valence[:, None]
+                )
+            move += lateral
             offset = xyz - base
             move -= 0.035 * offset
             move -= n * (move * n).sum(1, keepdims=True)

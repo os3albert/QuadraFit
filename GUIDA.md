@@ -1,6 +1,6 @@
-# QuadraFit 0.14 · Guida pratica
+# QuadraFit 0.15 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrafit-0.14.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrafit-0.15.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -24,7 +24,11 @@ Scegli **Character** o **Ottimale** e premi **Retopologia completa**. Per un bus
 
 ![Confronto delle stesse file su una manica piegata a 90 gradi](docs/fairing.png)
 
-*La prova usa 560 quad. Le fasce evidenziano le stesse file della manica in due versioni. Il disegno mostra la flessione a 90°. I valori sotto ciascun disegno misurano la regolarità in posizione di riposo.*
+*La prova della versione 0.14 usa 560 quad. Le fasce evidenziano le stesse file della manica in due versioni. Il disegno mostra la flessione a 90°. I valori sotto ciascun disegno misurano la regolarità in posizione di riposo.*
+
+**Scarto fra spigoli** misura quanto cambiano le lunghezze lungo le file. Per ogni coppia si divide la differenza assoluta per la somma delle due lunghezze. Un valore basso indica passaggi graduali. Una zona più densa sul naso può comunque avere spigoli più corti di quelli sulla fronte.
+
+QuadraFit esegue fino a sette passi. Se lo spostamento supera le tolleranze, riprova al 65%. Se anche la seconda prova fallisce, conserva la griglia precedente.
 
 ### Come controllare il risultato
 
@@ -52,9 +56,20 @@ Gli anelli possono aggiungere fino all’8% di facce alla prima griglia e aument
 
 ## Patch e flussi
 
-In Object Mode seleziona una mesh a quad, apri **N → QuadraFit → Patch e flussi**. Il controllo **Lato** regola il numero massimo di facce lungo ciascuna direzione di una patch. Su una mesh molto densa avvicina la vista o prova 10–16. In grigio appaiono triangoli e poligoni con più di quattro lati.
+In **Object Mode** seleziona la mesh a quad e apri **N → QuadraFit**. Imposta **Passo** prima di premere **Patch e flussi**. Prova **5** su una manica e **9** su un personaggio denso. Aumenta il valore per distanziare i tracciati paralleli. Per ricalcolarli esci dall’anteprima, cambia il passo e riaprila.
 
-![Patch su una ghiera in Blender](docs/patches.png)
+| 1 · Flussi | 2 · Insieme | 3 · Patch |
+| --- | --- | --- |
+| [![Anelli e percorsi aperti](docs/main-flow.png)](docs/main-flow.png) | [![Percorsi e regioni sulla stessa mesh](docs/main-both.png)](docs/main-both.png) | [![Regioni senza tracciati](docs/main-patches.png)](docs/main-patches.png) |
+| Segui gli spigoli evidenziati. | Controlla se i flussi delimitano le regioni previste. | Esamina l’estensione delle singole regioni. |
+
+- **Ambra** indica un anello chiuso. **Azzurro** indica un percorso aperto. Su una manica cerca anelli che circondano il gomito e percorsi longitudinali che seguono il braccio.
+- **Rosa** identifica gli anelli chiusi di occhi e bocca riconosciuti tramite le fasce generate da QuadraFit. Su una mesh importata priva di questi dati, controlla il contorno seguendo le linee ambra.
+- Le **patch** si espandono tra i percorsi principali. Le regioni grandi possono suddividersi ancora. Il grigio segnala le facce diverse dai quad. Se non ci sono percorsi idonei si apre direttamente la vista **Patch**.
+
+Da 3.500 facce in su la griglia completa parte nascosta. Attiva **Griglia dei quad** per verificare i singoli spigoli. Le tre viste usano la stessa analisi. I colori descrivono la connettività della mesh e non assegnano parti anatomiche.
+
+### Controllo locale
 
 Premi **Esci da patch e flussi**. Premi **Tab**, attiva la selezione facce con **3** e clicca su un solo quad. Premi **Flussi del quad attivo**. Il bianco indica il quad iniziale. Rosso e azzurro seguono le due file che attraversano i lati opposti del quad. Sui bordi aperti, sugli spigoli netti e ai cambi di materiale i tracciati si fermano.
 
@@ -111,7 +126,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrazone-1.3.0.zip) e [QuadraFit 0.14](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.14.0/downloads/0.14.0/quadrafit-0.14.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrazone-1.3.0.zip) e [QuadraFit 0.15](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrafit-0.15.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 

@@ -110,6 +110,8 @@ def sleeve(axis):
             before[protected | grid.border], after[protected | grid.border]
         )
         assert new["flow_angle"] < 0.5 * old["flow_angle"]
+        assert new["spacing_error"] < old["spacing_error"]
+        assert new["spacing_p95"] < old["spacing_p95"]
         assert new["flow_p95"] < 0.7 * old["flow_p95"]
         if pairs:
             assert np.array_equal(

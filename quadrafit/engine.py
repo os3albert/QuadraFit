@@ -314,52 +314,63 @@ def finish_rows(folder, cfg, field, tree, samples, best):
                 np.linalg.norm(xyz[:, [0, 2]] - head.nose, axis=1) < 0.28 * head.width
             ) & (xyz[:, 1] < head.limit)
             protected[grid.faces[protected[grid.faces].any(1)]] = True
-        steps = min(6, cfg["steps"])
+        steps = min(7, cfg["steps"])
         xyz = grid.fair_positions(protected, steps, pairs)
         if not np.isfinite(xyz).all():
             raise ValueError("Coordinate non valide")
-        for v, p in zip(grid.verts, xyz):
-            v.co = p
-        if pairs:
-            pairs.sync(bm)
-        else:
-            bm.normal_update()
-        if symmetry.count_folds(bm) or flow.intersections(bm):
-            raise ValueError("Pieghe o contatti")
-        result = measure(bm, tree, samples, cfg["target"])
-        grid.score(result)
-        adjust_cost(bm, field, result)
-        if (
-            result["flow_angle"] >= best["flow_angle"]
-            or result["flow_p95"] > best["flow_p95"]
-            or result.get("seam_angle", 0) > best.get("seam_angle", 0) + 0.001
-            or result["shape"] > best["shape"] + 0.0001
-            or result.get("area_error", 0) > best.get("area_error", 0) * 1.02 + 0.001
-            or result["rms"] > best["rms"] * 1.005 + 0.000003
-            or result["peak"] > best["peak"] * 1.005 + 0.00001
-        ):
-            raise ValueError("Qualità della griglia precedente migliore")
-        if best.get("facial"):
-            errors = face_errors(head, BVHTree.FromBMesh(bm))
-            if any(
-                errors[k] > pair[1] + 1e-7 for k, pair in best["facial_rms"].items()
+        base=grid.points()
+        # Backtrack if the full displacement harms shape, detail or density.
+        for strength in (1.,.65):
+            for v, p in zip(grid.verts, base + strength * (xyz-base)):
+                v.co = p
+            if pairs:
+                pairs.sync(bm)
+            else:
+                bm.normal_update()
+            if symmetry.count_folds(bm) or flow.intersections(bm):
+                continue
+            result = measure(bm, tree, samples, cfg["target"])
+            grid.score(result)
+            adjust_cost(bm, field, result)
+            if (
+                result["flow_angle"] >= best["flow_angle"]
+                or result["flow_p95"] > best["flow_p95"]
+                or result["spacing_error"] > best["spacing_error"] + .001
+                or result["spacing_p95"] > best["spacing_p95"] + .003
+                or result.get("seam_angle", 0) > best.get("seam_angle", 0) + 0.001
+                or result["shape"] > best["shape"] + 0.0001
+                or result.get("area_error", 0) > best.get("area_error", 0) * 1.02 + 0.001
+                or result["rms"] > best["rms"] * 1.005 + 0.000003
+                or result["peak"] > best["peak"] * 1.005 + 0.00001
             ):
-                raise ValueError("Perdita di dettaglio sul viso")
-            result["facial_rms"] = {
-                k: [pair[0], errors[k]] for k, pair in best["facial_rms"].items()
-            }
+                continue
+            if best.get("facial"):
+                errors = face_errors(head, BVHTree.FromBMesh(bm))
+                if any(
+                    errors[k] > pair[1] + 1e-7 for k, pair in best["facial_rms"].items()
+                ):
+                    continue
+                result["facial_rms"] = {
+                    k: [pair[0], errors[k]] for k, pair in best["facial_rms"].items()
+                }
+            break
+        else:
+            raise ValueError("Qualità della griglia precedente migliore")
         # No connectivity or face order changes. Preserve material slots and labels.
         mesh.vertices.foreach_set("co", grid.points().astype(np.float32).ravel())
         geometry.save(folder / "rows.npz", mesh)
         (folder / "rows.npz").replace(folder / "out.npz")
         result["fairing"] = dict(
             steps=steps,
+            strength=strength,
             seconds=round(perf_counter() - started, 3),
             before={
                 k: best[k]
                 for k in (
                     "flow_angle",
                     "flow_p95",
+                    "spacing_error",
+                    "spacing_p95",
                     "seam_angle",
                     "rms",
                     "shape",

@@ -88,7 +88,7 @@ assert all(new <= old + 0.00001 for old, new in best["facial_rms"].values())
 baseline = best["fairing"]["before"]
 assert best["flow_angle"] < baseline["flow_angle"]
 assert best["flow_p95"] <= baseline["flow_p95"]
-assert best["seam_angle"] <= baseline["seam_angle"] + .001
+assert best["seam_angle"] <= baseline["seam_angle"] + 0.001
 mesh = out.data
 coords = {tuple(v.co): v.index for v in mesh.vertices}
 mirror = [coords[(-v.co.x, v.co.y, v.co.z)] for v in mesh.vertices]
@@ -124,6 +124,9 @@ stress(
 assert bpy.ops.object.qf_patches() == {"FINISHED"}
 assert ctx.object.data.color_attributes.active_color.name.startswith("QF_Patch")
 preview = ctx.object.data
+assert (
+    ctx.object["qf_face_paths"] == 2 * best["facial"]["eye"] + best["facial"]["mouth"]
+)
 colors = preview.color_attributes.active_color.data
 for face, tag in zip(mesh.polygons, mesh.attributes["qf_face_rings"].data):
     if tag.value:

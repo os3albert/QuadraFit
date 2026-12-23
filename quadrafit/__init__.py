@@ -73,7 +73,7 @@ class QFSettings(bpy.types.PropertyGroup):
                          description="Separa spigoli con più di due facce e vertici condivisi tra superfici scollegate")
     patch_seams: BoolProperty(name="Ferma flussi alle cuciture", default=True,
         description="Tratta gli spigoli Mark Seam come confini delle patch e dei flussi nella vista")
-    patch_width: IntProperty(name="Lato patch", default=6,min=2,max=32)
+    patch_width: IntProperty(name="Passo flussi", default=6,min=2,max=32, description="Distanza indicativa in quad tra flussi paralleli. Valori grandi mostrano meno percorsi")
     safe_open: BoolProperty(name="Recupero parti aperte", default=True,
         description="Se il calcolo fallisce, riprova sulla parte intera senza simmetria e con controllo topologico")
     cap_mode: EnumProperty(name="Chiudi piccoli fori", default="ZONE", items=[
@@ -355,6 +355,16 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 "https://github.com/os3albert/QuadraFit/blob/main/GUIDA.md")
         if obj and obj.type=="MESH" and obj.get("qf_view_src"):
             layout.operator("object.qf_patches",text="Esci da patch e flussi",icon="LOOP_BACK")
+            if obj.get("qf_layer"):
+                row = layout.row(align=True)
+                for key,label in (("FLOW","Flussi"),("BOTH","Insieme"),("PATCH","Patch")):
+                    row.operator("object.qf_layer",text=label,depress=obj["qf_layer"]==key).layer=key
+                layout.prop(obj,"show_wire",text="Griglia dei quad",toggle=True)
+                if obj["qf_layer"]!="PATCH":
+                    layout.label(text=f"Ambra · {obj['qf_cycles']-obj.get('qf_face_paths',0)} anelli chiusi")
+                    layout.label(text=f"Azzurro · {obj['qf_open']} percorsi aperti")
+                    if obj["qf_rim"]:
+                        layout.label(text=f"Rosa · {obj.get('qf_face_paths',0)} anelli viso")
             layout.label(text=f"Patch {obj['qf_groups']} · Non quad {obj['qf_nonquad']}")
             if obj.get("qf_closed") is not None:
                 for color, count, closed in zip(("Rosso", "Azzurro"), obj["qf_strips"], obj["qf_closed"]):
@@ -363,7 +373,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 layout.label(text="Quad bianco incluso")
             elif obj.get("qf_strips"):
                 layout.label(text="Rosso e azzurro · flussi del quad")
-            else:
+            elif obj.get("qf_nonquad"):
                 layout.label(text="Grigio · facce non quad")
             return
         if obj and obj.type == 'CURVE' and obj.get("qf_strokes"):
@@ -455,7 +465,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         action.operator("object.quadrafit", icon='MOD_REMESH')
         row = layout.row(align=True)
         row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
-        row.prop(cfg,"patch_width",text="Lato")
+        row.prop(cfg,"patch_width",text="Passo")
         if obj.get("qf_rig"):
             box = layout.box()
             box.operator("object.qf_pose_check", icon='POSE_HLT')
@@ -544,6 +554,8 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                     box.label(text=stats["facial_skip"])
                 if "flow_angle" in stats:
                     box.label(text=f"Deviazione file · {stats['flow_angle']:.1f}°")
+                if "spacing_error" in stats:
+                    box.label(text=f"Scarto fra spigoli · {stats['spacing_error']:.2%}")
                 if "flow_p95" in stats:
                     box.label(text=f"95° percentile · {stats['flow_p95']:.1f}°")
                 if "fairing" in stats:
@@ -602,17 +614,19 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = (inspector.OBJECT_OT_qf_patches,) + parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = (inspector.OBJECT_OT_qf_patches, inspector.OBJECT_OT_qf_layer) + parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    inspector.register_draw()
     bpy.types.Scene.qf_ai = PointerProperty(type=ai.QFAISettings)
     bpy.types.Scene.quadrafit = PointerProperty(type=QFSettings)
 
 
 def unregister():
+    inspector.unregister_draw()
     del bpy.types.Scene.qf_ai
     del bpy.types.Scene.quadrafit
     for cls in reversed(classes):

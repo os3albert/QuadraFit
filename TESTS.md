@@ -180,6 +180,26 @@ La prova ripete il calcolo senza simmetria e con X, Y e Z. Verifica i vertici bl
 
 `tests/facial.py` controlla la media e il percentile anche sulla griglia finale con anelli, prima delle sei deformazioni del viso. Test mirati in Blender 4.3.2, 5.2.2 LTS e 5.3.1 su Linux.
 
+## Percorsi principali e spaziatura
+
+### Versione 0.15.0
+
+Il confronto usa la stessa manica di 560 quad, la stessa perturbazione, simmetria X e sei passi in Blender 5.2.2 LTS su Linux. Le due colonne riportano i valori **dopo** la rifinitura nelle rispettive versioni.
+
+| Misura a riposo | 0.14.0 | 0.15.0 |
+| --- | ---: | ---: |
+| Deviazione media | 1,64° | 1,24° |
+| 95° percentile | 5,66° | 4,34° |
+| Media sulla giunzione X | 2,53° | 1,92° |
+
+Per ciascuna delle due direzioni in un vertice interno regolare, lo scarto di spaziatura è `abs(a-b)/(a+b)`, dove a e b sono le lunghezze degli spigoli opposti. Nella 0.15 la media passa dal 3,77% **in ingresso** all’1,60% in uscita. A 90° il volume è il 99,855% di quello a riposo e l’area relativa minima è il 55,22%. Questa prova isola la geometria di una piega sintetica.
+
+Il motore limita gli spostamenti tangenziali e distribuisce le correzioni sulle file vicine. In produzione usa al massimo sette passi. Ammette per lo scarto un aumento massimo di 0,1 punti percentuali sulla media e 0,3 sul 95° percentile. Restano attivi i controlli sulla forma, sulle intersezioni e sulla distanza dalla scultura. Se il primo tentativo fallisce, riprova con il 65% dello spostamento. Se entrambi falliscono conserva la griglia iniziale.
+
+`tests/paths.py` verifica percorsi e patch su griglia, toro e manica, le cuciture, la variazione del passo, il cambio di vista e la conservazione della mesh originale. La selezione privilegia anelli chiusi e percorsi regolari e distanzia le file parallele. I tag del viso identificano gli anelli che circondano occhi e bocca. Una regione ampia può essere suddivisa ulteriormente per mantenere leggibili i colori. [Tre viste della stessa manica](GUIDA.md#patch-e-flussi)
+
+Le 17 prove di `make test` sono state eseguite in Blender 4.3.2. Prove mirate di percorsi, flessione e viso in Blender 5.2.2 LTS e 5.3.1 su Linux.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -187,7 +207,7 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.14.0.zip
+blender -b --command extension validate dist/quadrafit-0.15.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
 blender -b --command extension validate dist/quadrazone-1.3.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
@@ -202,6 +222,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fairing.py
+blender -b --factory-startup --python-exit-code 1 -P tests/paths.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py
 blender -b --factory-startup --python-exit-code 1 -P tests/holes.py
 blender -b --factory-startup --python-exit-code 1 -P tests/organic.py
