@@ -200,6 +200,23 @@ Il motore limita gli spostamenti tangenziali e distribuisce le correzioni sulle 
 
 Le 17 prove di `make test` sono state eseguite in Blender 4.3.2. Prove mirate di percorsi, flessione e viso in Blender 5.2.2 LTS e 5.3.1 su Linux.
 
+## Profilo, anelli e dettagli
+
+### Versione 0.16.0
+
+Le prove pubbliche usano solo geometria procedurale. [Principi e fonti](ANIMAZIONE.md#profilo-e-articolazioni)
+
+| Prova | Verifica |
+| --- | --- |
+| `tests/biped.py` | Due manichini, uno con una sporgenza nasale sintetica. Per ciascun circuito due soli vicini con la stessa etichetta. Sei anelli al collo e quattro per spalla. Otto pose verificate con armatura e correttivi. |
+| `tests/detail.py` | Proiezione su un rilievo, vertici vincolati fermi, ripristino locale dopo concavità o contatto, riconoscimento di un’orbita sintetica e regolazione manuale. |
+| `tests/facial.py` | Simmetria faccia per faccia, chiusura dei circuiti, verifica di due intensità per ciascuna palpebra e per il sorriso, ripiego su figura incompatibile. |
+| `tests/paths.py` | Percorsi reali distinti da regioni e fasce, tagli alle cuciture, cambio di vista e conservazione dell’originale. |
+
+In Blender 5.2.2 LTS su Linux, la norma degli scarti sulla griglia sintetica di `tests/detail.py` passa da 0,06606 a 0,01035 nelle unità della scena. La prova confronta la griglia iniziale con quella adattata, a vertici corrispondenti. Sul secondo manichino la punta della sorgente ha Y pari a −0,30498 e il risultato FK ha Y pari a −0,30677. Il test richiede uno scarto inferiore a 0,01.
+
+Il recupero dei dettagli usa tre passi lungo le normali. Combina la proiezione dei vertici sulla sorgente con i residui dei punti della scultura distribuiti sui triangoli della griglia tramite coordinate baricentriche. Il limite di spostamento è il 36% dello spigolo adiacente più corto. Si ripristinano localmente le zone che si ripiegano o si intersecano. Sul percorso automatico dopo il volume si prova anche metà o un quarto dello spostamento. Si conserva la variante solo se migliora la distanza RMS campionata e rispetta i limiti di picco, forma e deviazione delle file. Un errore medio basso può nascondere un difetto locale. Controllare sempre profilo, orecchie e raccordi in posa.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -207,7 +224,7 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.15.0.zip
+blender -b --command extension validate dist/quadrafit-0.16.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
 blender -b --command extension validate dist/quadrazone-1.3.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
@@ -221,6 +238,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
 blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
+blender -b --factory-startup --python-exit-code 1 -P tests/detail.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fairing.py
 blender -b --factory-startup --python-exit-code 1 -P tests/paths.py
 blender -b --factory-startup --python-exit-code 1 -P tests/recovery.py

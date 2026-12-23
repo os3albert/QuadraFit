@@ -159,6 +159,29 @@ class Head:
             nose + (0.45 + 4 * (cfg["eye_height"] - 0.734)) * width,
         )
         self.lips = (0.0, nose - (0.31 - 4 * (cfg["lip_height"] - 0.565)) * width)
+        # A long projecting nose can put the nominal eye line on the brow.
+        # Seek a consistent recessed band on three vertical profiles. Keep
+        # the artist's sliders as offsets from that local reference.
+        self.socket = False
+        rows = np.linspace(.18, .60, 22)
+        traces = np.array([[self.depth(x*width, nose+t*width) for t in rows]
+                           for x in (.30,.36,.42)])
+        peaks = traces.argmax(axis=1)
+        if (np.ptp(peaks) <= 5 and np.all((peaks >= 3) & (peaks < 18))
+                and np.min(traces.max(1)-traces[:, -1]) > .035*width
+                and np.median(traces.max(1)-traces[:, 0]) > .022*width):
+            self.socket = True
+            offset = float(np.median(rows[peaks]))
+            self.eye = (cfg["eye_spacing"] * 3.55 * width,
+                        nose + (offset + 4*(cfg["eye_height"]-.734))*width)
+            # Locate the crease between the lips using the recessed peak
+            # below the tip. Ignore the sides of the nostrils.
+            z = np.linspace(-.46,-.26,21)
+            profile = np.mean([[self.depth(x*width,nose+t*width) for t in z]
+                               for x in (.04,.10,.16)],axis=0)
+            i = int(profile.argmax())
+            if 1 < i < len(z)-2:
+                self.lips = (0.,nose + (.5*(z[i]-.31)+4*(cfg["lip_height"]-.565))*width)
         self.bend = cfg["lip_curve"] * width
         self.limit = depths[peak] + 0.78 * width
         self.nose_limit = depths[peak] + 0.38 * width
@@ -273,13 +296,27 @@ def make_patch(v, f, head, center, extent, mouth):
         w -= 2
         h += 2
     inner = ellipse(n, rx * (0.72 if mouth else 0.59), rz * (0.21 if mouth else 0.34))
+    # Three vertices of a corner quad lie on the same ellipse. On a flat
+    # lip arc their turn can vanish during a smile. Round the four corners
+    # slightly outwards in proportion to the local segment length.
+    for index in (w//2, w//2+h, -w//2, -w//2-h):
+        a,b,c = inner[index-1], inner[index], inner[(index+1)%n]
+        chord = c-a
+        length = np.linalg.norm(chord)
+        outside = np.array([chord[1],-chord[0]]) / max(length,1e-12)
+        lift = max(0., .065*length-(b-.5*(a+c))@outside)
+        inner[index] += lift*outside
     count = min(8, max(3, round(n / 10)))
     rings = []
     faces = []
     prev = rim
+    ideal = ellipse(n, rx, rz) if head.socket else None
     for step in range(1, count + 1):
         a = step / count
         line = (1 - a) * origin + a * inner
+        if head.socket:
+            # Ease angular irregularity away from the fixed exterior seam.
+            line += (ideal-origin) * (.86*a*(1-a))
         cur = len(v) + (step - 1) * n + np.arange(n)
         faces.extend(np.column_stack((prev, np.roll(prev, -1), np.roll(cur, -1), cur)))
         rings.append(line)
@@ -368,7 +405,7 @@ def apply(points, faces, head):
     bands = np.zeros(len(f), np.int32)
     counts = {}
     for mouth, center, ext in [
-        (False, head.eye, (0.29, 0.24)),
+        (False, head.eye, (0.255, 0.189) if head.socket else (0.29, 0.24)),
         (True, head.lips, (0.515, 0.176)),
     ]:
         sel, verts, polys, labels, count = make_patch(

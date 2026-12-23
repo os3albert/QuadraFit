@@ -1,6 +1,16 @@
-# Topologia e deformazioni in QuadraFit 0.6
+# Topologia e deformazioni in QuadraFit 0.16
 
 **Bipede FK** è un motore per un personaggio stilizzato che guarda verso −Y, in piedi lungo Z, in posa A. Produce un guscio continuo con anelli, pesi normalizzati e uno scheletro per animazione corporea. Funziona in locale. Leggi la [procedura di utilizzo](GUIDA.md) prima di applicarlo a un personaggio di produzione.
+
+## Profilo e articolazioni
+
+[![Manichino sintetico con gli anelli verificati in Blender](docs/anatomy.png)](GUIDA.md#controllare-il-profilo-e-le-articolazioni)
+
+- [Topology Guides, Modeling with Animation in Mind](https://topologyguides.com/modeling-for-animation) illustra come l’asse di movimento e i poli influenzino una piega. Il nuovo schema FK aggiunge tre anelli completi fra la sommità delle spalle e la mandibola. I sei anelli di supporto del collo devono avere vertici di valenza quattro.
+- Le [tavole di Polycount sulle spalle](https://wiki.polycount.com/wiki/ShoulderTopology), in particolare quelle di Brian Tindall e Pior Oberson, mostrano diverse transizioni fra pettorale, deltoide e scapola. Con un profilo riconosciuto e almeno dieci segmenti per quarto di anello, la nuova apertura aumenta di due spigoli in larghezza e ne perde due in altezza. Il perimetro conserva lo stesso numero di spigoli. I poli inferiori cambiano posizione rispetto alla piega ascellare. Il motore ridistribuisce gli angoli troppo compressi nel raccordo e verifica gli anelli su entrambi i lati.
+- Nello [schema facciale di Tom Parker su Polycount](https://wiki.polycount.com/wiki/FaceTopology) le zone orbitali e periorali hanno circuiti propri. Il generatore con simmetria X mantiene le fasce concentriche, stima la posizione delle orbite e raccorda il bordo esterno ai contorni interni. Il centro rimane chiuso. Le tavole sono riferimenti di progetto. Le proporzioni e le soglie sono scelte empiriche.
+
+Il comando **Patch e flussi** legge la connettività reale. Sulla nuova mesh FK ogni anello ha un identificatore distinto. L’analisi verifica la continuità del circuito prima di dargli priorità e rispetta materiali, spigoli marcati e cuciture attive. I confini tra regioni colorate possono includere suddivisioni utili alla lettura. In Edit Mode le due fasce del quad attivo seguono invece le facce adiacenti attraverso i lati opposti.
 
 ## Criteri studiati
 

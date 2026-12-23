@@ -41,11 +41,18 @@ def strips(mesh, width, seed=None, respect_seams=True, details=None, mirror_axis
     order = ids.argsort()
     i, j = order[first], order[first + 1]
     a, b = owner[i], owner[j]
+    smooth = np.sum(normals[a] * normals[b], axis=1) > 0.55
+    rings = mesh.attributes.get("qf_rings")
+    if rings and rings.domain == "POINT" and rings.data_type == "INT":
+        labels = array(rings.data, "value")
+        if (labels < 0).any():  # Signed per-circuit labels from Bipede FK.
+            pair = labels[array(mesh.edges, "vertices", 2)[edge]]
+            smooth |= (pair[:, 0] != 0) & (pair[:, 0] == pair[:, 1])
     good = (
         (size[a] == 4)
         & (size[b] == 4)
         & (material[a] == material[b])
-        & (np.sum(normals[a] * normals[b], axis=1) > 0.55)
+        & smooth
     )
     twin = np.full(len(ids), -1, int)
     twin[i[good]] = j[good]

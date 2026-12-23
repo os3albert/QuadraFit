@@ -5,6 +5,25 @@ import numpy as np
 from .parts import array
 
 
+def cycle(ring):
+    """Check that a label still denotes one closed circuit after editing."""
+    vertices, valence = np.unique(ring, return_counts=True)
+    if (valence != 2).any():
+        return False
+    graph = {v: [] for v in vertices}
+    for a, b in ring:
+        graph[a].append(b)
+        graph[b].append(a)
+    seen = set()
+    stack = [vertices[0]]
+    while stack:
+        v = stack.pop()
+        if v not in seen:
+            seen.add(v)
+            stack.extend(graph[v])
+    return len(seen) == len(vertices)
+
+
 def principal(mesh, width, size, start, owner, ids, twin, tags, mirror_axis, barriers):
     # At a four-valent interior vertex, turn twice around the same vertex.
     # This is the unique continuation not sharing a quad with the incoming edge.
@@ -29,12 +48,30 @@ def principal(mesh, width, size, start, owner, ids, twin, tags, mirror_axis, bar
     hints = mesh.attributes.get("qf_flow")
     if hints and hints.domain == "EDGE" and hints.data_type == "INT":
         marked |= array(hints.data, "value") != 0
+    contours = []
+    reserved = np.zeros(ne, bool)
     rings = mesh.attributes.get("qf_rings")
     if rings and rings.domain == "POINT" and rings.data_type == "INT":
         labels = array(rings.data, "value")[edges]
-        marked |= (labels[:, 0] != 0) & (labels[:, 0] == labels[:, 1])
+        anatomy = (labels[:, 0] != 0) & (labels[:, 0] == labels[:, 1])
+        # Only the edges of this circuit have to be continuous. A sharp
+        # transverse edge at a nostril must not break the lip contour.
+        if (labels < 0).any():
+            regular_degree = np.bincount(edges.ravel(), minlength=n) == 4
+            for label in np.unique(labels[anatomy, 0]):
+                line = np.flatnonzero(anatomy & (labels[:, 0] == label))
+                if (
+                    len(line) < 4
+                    or barriers[line].any()
+                    or not regular_degree[edges[line]].all()
+                    or not cycle(edges[line])
+                ):
+                    continue
+                contours.append(
+                    (label < 0, True, float(lengths[line].sum()), True, line)
+                )
+                reserved[line] = True
     # Each tagged facial band has a closed contour where the next band starts.
-    contours = []
     face_zone = np.zeros(ne, bool)
     if tags is not None:
         # Follow the interface between consecutive labelled bands, even at
@@ -51,24 +88,7 @@ def principal(mesh, width, size, start, owner, ids, twin, tags, mirror_axis, bar
         stop[edges[barriers & face_zone]] = True
         for label in np.unique(labels[interface]):
             line = twice[interface & (labels == label)]
-            ring = edges[line]
-            if len(line) < 4 or stop[ring].any():
-                continue
-            vertices, valence = np.unique(ring, return_counts=True)
-            if (valence != 2).any():
-                continue
-            graph = {v: [] for v in vertices}
-            for a, b in ring:
-                graph[a].append(b)
-                graph[b].append(a)
-            seen = set()
-            stack = [vertices[0]]
-            while stack:
-                v = stack.pop()
-                if v not in seen:
-                    seen.add(v)
-                    stack.extend(graph[v])
-            if len(seen) == len(vertices):
+            if len(line) >= 4 and not stop[edges[line]].any() and cycle(edges[line]):
                 contours.append((True, False, 0.0, True, line))
     visited = np.zeros(ne, bool)
     paths = contours
@@ -85,6 +105,8 @@ def principal(mesh, width, size, start, owner, ids, twin, tags, mirror_axis, bar
             loop = forward[loop]
         closed = loop == root
         line = ids[path]
+        if reserved[line].any():
+            continue
         guided = marked[line].any()
         if len(line) < (1 if guided else 4):
             continue

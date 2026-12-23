@@ -1,6 +1,6 @@
-# QuadraFit 0.15 · Guida pratica
+# QuadraFit 0.16 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrafit-0.15.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrafit-0.16.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
@@ -39,7 +39,20 @@ QuadraFit esegue fino a sette passi. Se lo spostamento supera le tolleranze, rip
 
 La rifinitura muove i vertici senza cambiare i collegamenti. Mantiene fermi contorni aperti, poli, confini tra materiali e anelli facciali generati con la fascia adiacente. Se un loop segue il percorso sbagliato, usa le guide o disegna gli anelli sulla scultura. [Metodo, fonti e prove](TESTS.md#rifinitura-delle-file)
 
+## Controllare il profilo e le articolazioni
+
+![Circuiti del viso, del collo e della spalla su un manichino di prova](docs/anatomy.png)
+
+*Proiezioni della mesh sintetica prodotta in Blender. Nelle prime due viste sono evidenziati solo gli anelli anatomici. La terza mostra anche gli altri percorsi e le regioni dell’analisi.*
+
+1. **Controlla il naso di profilo.** Sulla figura intera in posa A seleziona **Rig automatico → Bipede FK**. Lascia **Mento** a zero per stimare il profilo. Con un valore manuale usi i riferimenti del modello parametrico. Dopo il calcolo, confronta di lato la punta del naso, la posizione delle labbra e il profilo sotto la mandibola con la sorgente.
+2. **Controlla collo e ascelle.** In **Patch e flussi** passa da **Flussi** a **Insieme**. Cerca sei anelli al collo e quattro intorno a ciascuna spalla. I circuiti del volto sono rosa, quelli del corpo ambra. Le linee azzurre sono percorsi aperti. I vecchi risultati FK vanno rigenerati per avere le nuove etichette. Esci dall’anteprima e prova le pose sul rig.
+3. **Per conservare i dettagli della scultura**, torna all’originale e applica **Ottimale** o **Character**. Imposta il budget dopo il preset, per esempio 30.000. Sulle superfici frammentate che richiedono una ricostruzione a volume il motore automatico torna a confrontare la griglia con la superficie originale. Il passaggio richiede almeno quattro passi di rilassamento, un guscio chiuso semplice, nessuna guida attiva e spigoli netti disattivati. Può recuperare il rilievo esterno di un orecchio, ma non può riaprire un foro già chiuso dal volume.
+4. **Per verificare il viso**, ripeti il calcolo con **Character → Simmetria X → Centro mesh**, prima senza e poi con **Anelli occhi e bocca**. Il profilo X riflette il lato positivo. Se vuoi mantenere le asimmetrie usa **Asimmetrica** e prepara le fasce manualmente. I due profili automatici producono una nuova griglia e non aggiungono il rig FK.
+
 ## Anelli del viso
+
+Dalla versione 0.16 il motore cerca la rientranza delle orbite su tre sezioni verticali del viso e la linea delle labbra sotto il naso. Se la stima delle orbite è incerta usa le proporzioni precedenti. L’altezza degli occhi e quella della bocca restano regolabili. I quattro angoli della superficie interna hanno più spazio per la piega durante il sorriso o la chiusura parziale delle palpebre.
 
 1. Parti da un personaggio intero con la testa in alto lungo **Z locale**, il viso verso **−Y locale** e il naso sul piano di simmetria. Scegli **Character** e poi **Simmetria → X**. Usa **Centro mesh** se gli estremi del corpo sono equidistanti dal naso. Se hai centrato l’origine sul naso, usa il piano dell’origine.
 2. Lascia attivo **Anelli occhi e bocca** e premi **Retopologia completa**. Il pannello sul risultato indica quanti giri di quad sono stati inseriti per occhio e per la bocca.
@@ -126,7 +139,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrazone-1.3.0.zip) e [QuadraFit 0.15](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.15.0/downloads/0.15.0/quadrafit-0.15.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrazone-1.3.0.zip) e [QuadraFit 0.16](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrafit-0.16.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
@@ -250,7 +263,7 @@ I profili attivano materiali, contorni aperti, riparazione e controllo topologic
 1. Seleziona la scultura in **Object Mode**. Premi **N → QuadraFit → Rig automatico → Bipede FK**. Per un modello con mani a manopola prive di pollice, disattiva **Pollici separati**.
 2. Premi **Retopologia completa**. Il profilo imposta un budget di 14.500 quad. Il motore seleziona un livello discreto in funzione del target. Le diramazioni dei pollici cambiano il totale. Durante la creazione del rig Blender può fermarsi per alcuni secondi.
 3. Il pannello riporta otto prove. Un segno di spunta indica che per quella posa i controlli geometrici sono passati. Le percentuali misurano il minimo e il massimo delle lunghezze degli spigoli rispetto al riposo. Per esempio 60%–140% indica una compressione e un allungamento massimi del 40%. Gli avvisi segnalano incroci tra facce separate, quad concavi o spigoli fuori dall'intervallo 50–150%.
-4. Premi **Seleziona anelli anatomici** per controllare occhi, bocca, gomiti, polsi e ginocchia in Edit Mode. Premi **Tab** per tornare alla mesh. Se gli anelli del volto sono fuori centro, seleziona la sorgente e ritocca **Riferimenti del volto** prima di ricalcolare. Il mento usa la scala normalizzata da −1 ai piedi a +1 in cima alla testa. Zero attiva la stima. Altezza occhi e bocca usano il riferimento del volto prima dell'adattamento, con mento a 0,45 e sommità a 1.
+4. Premi **Seleziona anelli anatomici** per controllare occhi, bocca, collo, spalle, gomiti, polsi e ginocchia in Edit Mode. Premi **Tab** per tornare alla mesh. Se gli anelli del volto sono fuori centro, seleziona la sorgente e ritocca **Riferimenti del volto** prima di ricalcolare. Il mento usa la scala normalizzata da −1 ai piedi a +1 in cima alla testa. Zero attiva la stima. Altezza occhi e bocca usano il riferimento del volto prima dell'adattamento, con mento a 0,45 e sommità a 1.
 5. Con la nuova mesh selezionata usa **Alterna mesh nel render**. Poi premi **Entra in Pose Mode**. Seleziona l'osso `forearm.L`, premi **R X X 45 Invio** per fletterlo sull'asse locale. Per annullare la rotazione usa **Alt+R**. Per animare, inserisci un fotogramma chiave di rotazione con **I**, sposta la timeline, ruota l'osso e inserisci la seconda chiave.
 6. Dopo le modifiche a pesi o ossa, torna in Object Mode, seleziona il corpo e premi **Verifica deformazioni**. La prova lavora su copie temporanee. Controlla anche la sequenza che hai creato, inclusi i fotogrammi intermedi.
 

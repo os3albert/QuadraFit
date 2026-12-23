@@ -7,6 +7,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import detail
 import facial
 import adaptive
 import geometry
@@ -385,6 +386,63 @@ def finish_rows(folder, cfg, field, tree, samples, best):
         bpy.data.meshes.remove(mesh)
 
 
+def recover_detail(folder, cfg, field, tree, samples, best):
+    """Discard any candidate that degrades the shell or its protected rings."""
+    if (best["folds"] or best["intersections"] or best["output"] != (1,2,0)
+            or cfg["sharp"] or field.guide or cfg["steps"] < 4):
+        return best
+    mesh = geometry.load(folder / "out.npz")
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.normal_update()
+        pairs = None
+        if cfg["mirror"] != "NONE":
+            axis = "xyz".index(cfg["mirror"])
+            vertices = list(bm.verts)
+            mirror = facial.mirror_indices(np.array([v.co[:] for v in vertices]), axis)
+            pairs = symmetry.Pairs.from_indices(vertices, mirror, axis)
+        grid = adaptive.Grid(bm, field, pairs)
+        locked = np.zeros(len(grid.verts), bool)
+        if best.get("facial"):
+            bands = np.load(folder / "bands.npy", allow_pickle=False)
+            locked[grid.faces[bands>0]] = True
+            head = facial.Head(tree, field.points, cfg)
+            base = grid.points()
+            locked |= (np.linalg.norm(base[:,[0,2]]-head.nose,axis=1)<.28*head.width) & (base[:,1]<head.limit)
+            locked[grid.faces[locked[grid.faces].any(1)]] = True
+        base = grid.points()
+        xyz = detail.recover(grid,tree,field.points,locked,pairs)
+        xyz = detail.protect_contacts(base,xyz,grid.faces,pairs)
+        if not np.isfinite(xyz).all():
+            return best
+        for strength in (1., .5, .25):
+            for v, p in zip(grid.verts, base + strength*(xyz-base)):
+                v.co = p
+            if pairs:
+                pairs.sync(bm)
+            else:
+                bm.normal_update()
+            if symmetry.count_folds(bm) or flow.intersections(bm):
+                continue
+            result = measure(bm,tree,samples,cfg["target"])
+            grid.score(result)
+            if (result["rms"] >= best["rms"] or result["peak"] > best["peak"]*1.01
+                    or result["shape"] > best["shape"]+.004
+                    or result.get("flow_angle",0) > best.get("flow_angle",0)+.18):
+                continue
+            adjust_cost(bm,field,result)
+            mesh.vertices.foreach_set("co", grid.points().astype(np.float32).ravel())
+            geometry.save(folder/"detail.npz",mesh)
+            (folder/"detail.npz").replace(folder/"out.npz")
+            result["detail"] = dict(before=best["rms"],strength=strength)
+            return dict(best,**result)
+        return best
+    finally:
+        bm.free()
+        bpy.data.meshes.remove(mesh)
+
+
 def face_errors(head, surface):
     errors = {}
     for name, center, radii in [
@@ -679,6 +737,12 @@ def attempt(folder, cfg):
         best = finish_rows(folder,cfg,field,tree,samples,best)
     except (ValueError,RuntimeError) as exc:
         best = dict(best, fairing_skip=str(exc))
+    if proxy and cfg["method"] == "AUTO":
+        (folder / "progress").write_text("Adattamento ai dettagli della scultura")
+        try:
+            best = recover_detail(folder,cfg,field,tree,samples,best)
+        except (ValueError,RuntimeError) as exc:
+            best = dict(best, detail_skip=str(exc))
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
     return dict(best=best, history=history, repair=repairs, proxy=proxy, inverse=list(inverse.to_scale()),

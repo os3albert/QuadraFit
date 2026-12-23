@@ -11,6 +11,9 @@ import bmesh
 import numpy as np
 from mathutils import Vector
 
+import symmetry
+import adaptive
+import detail
 import flow
 from loft import cap
 
@@ -67,6 +70,26 @@ def outline(points, cfg):
     return crotch, chin, leg, waist, hand_z
 
 
+def face_profile(points):
+    """Find a projecting nose independently of the ears and chin."""
+    x, y, z = points.T
+    skull = abs(x[z > .86])
+    if len(skull) < 24:
+        return None
+    width = np.quantile(skull, .98)
+    central = (abs(x) < .09 * width) & (z > 1 - 1.78 * width) & (z < 1 - .87 * width)
+    if central.sum() < 12:
+        return None
+    front = y[central].min()
+    tip = float(np.median(z[central & (y < front + .035 * width)]))
+    cheeks = (abs(z - tip) < .075 * width) & (abs(abs(x) - .42 * width) < .08 * width)
+    if cheeks.sum() < 12 or not .13 * width < y[cheeks].min() - front < .85 * width:
+        return None
+    if not .38 < tip-1.03*width < .75:
+        return None
+    return tip, width
+
+
 class Layout:
     def __init__(self, k):
         self.k = k
@@ -113,7 +136,14 @@ class Layout:
         self.thumb = cfg.get("thumb", True)
         k, n = self.k, 8*self.k
         crotch, chin, leg, waist, hand_z = outline(points, cfg)
+        self.profile = None if cfg.get("chin") else face_profile(points)
+        if self.profile:
+            tip, width = self.profile
+            chin = float(tip - 1.03 * width)
         def height(z):
+            if self.profile and z > .45:
+                return float(np.interp(z, [.45,.565,.656,.734,1],
+                                       [chin,tip-.34*width,tip,tip+.31*width,1]))
             return float(np.interp(z, [-1,-.50,.45,1], [-1,crotch,chin,1]))
 
         y0 = (float(points[:,1].min())+float(points[:,1].max()))/2
@@ -140,10 +170,26 @@ class Layout:
         half = k//2
         eye_w = k-2
         eye_h = k-2
-        holes = [(2*k-half,2*k,k,k,"arm.L"),(-2*k-half,2*k,k,k,"arm.R"),
+        # Extend the socket towards the chest and scapula, keeping the same
+        # 4*k boundary. Move its two lower poles up from the armpit crease.
+        shift = 1 if self.profile and k >= 10 else 0
+        self.socket = k + 2*shift
+        holes = [(side*2*k-half-shift,2*k+2*shift,self.socket,k-2*shift,name)
+                 for side,name in [(1,"arm.L"),(-1,"arm.R")]] + [
                  (1,4*k+4,eye_w,eye_h,"eye.L"),(-1-eye_w,4*k+4,eye_w,eye_h,"eye.R"),
                  (1-k,3*k+4,2*k-2,k-2,"mouth")]
-        for j,z in enumerate(zs):
+        # Insert complete horizontal rings between the arm sockets and jaw.
+        # Existing eye, mouth and shoulder chart indices stay in template space.
+        neck_rows = []
+        if self.profile:
+            # Distribute the upper chest rows across the transition to the jaw.
+            zs[2*k:3*k+1] = np.linspace(.004,.335,k+1)
+            zs[3*k:3*k+4] = np.linspace(.335,.458,4)
+        levels = list(enumerate(zs))
+        for j in range(3*k+2, 3*k-1, -1):
+            levels.insert(j+1,(j+.5,(zs[j]+zs[j+1])*.5))
+        last = {}
+        for j,z in levels:
             w,cy,d = [np.interp(z, profile[:,0], c) for c in profile.T[1:]]
             h = height(z)
             if z < -.10:
@@ -169,12 +215,17 @@ class Layout:
                 x = (w+.074*head_scale*ear)*sin(phi)
                 y = cy-d*cos(phi)-.06*head_scale*nose-.088*y_scale*collar
                 row[i] = self.point((x,y,h), wt)
-            rows.append(row)
+            if j == int(j):
+                rows.append(row)
+            if 3*k < j <= 3*k+3:
+                neck_rows.append(list(row.values()))
             if j:
                 for i in row:
                     m = i+1 if i+1<n//2 else -n//2
-                    if m in row and m in rows[j-1] and i in rows[j-1]:
-                        self.faces.append((rows[j-1][i],rows[j-1][m],row[m],row[i]))
+                    if m in row and m in last and i in last:
+                        self.faces.append((last[i],last[m],row[m],row[i]))
+            last = row
+        self.loops["neck"] = neck_rows
         self.fill([rows[-1][i] for i in range(-n//2,n//2)], (0,cy,1), {"head":1.})
         rims = {}
         for a,b,nx,ny,name in holes:
@@ -200,7 +251,7 @@ class Layout:
             self.leg(sign,side,rim,leg/.39,y_scale,height)
             rim = rims["arm"+side]
             if sign < 0:
-                rim = [rim[(k-i)%len(rim)] for i in range(len(rim))]
+                rim = [rim[(self.socket-i)%len(rim)] for i in range(len(rim))]
             self.arm(sign,side,rim,points,trunk,y_scale,height,hand_z)
 
     def leg(self, s, side, rim, scale, depth, h):
@@ -275,7 +326,7 @@ class Layout:
             wt["chest"] = 1-g
             line = []
             for i in range(4*k):
-                a = 2*pi*i/(4*k)-.75*pi
+                a = 2*pi*(i-(self.socket-k)/2)/(4*k)-.75*pi
                 dest = p+axis*sin(a)+Vector((0,width*cos(a),0))
                 if j<k:
                     q = self.points[rim[i]]
@@ -295,6 +346,7 @@ class Layout:
             palm.append(line)
             prev = line
             rows.append(line)
+        self.loops["shoulder"+side] = rows[1:5]
         self.loops["elbow"+side] = rows[round(1.45*k)-3:round(1.45*k)+2]
         self.loops["wrist"+side] = rows[3*k-5:3*k-2]
         self.fill(prev,tip,{hand:1.})
@@ -324,7 +376,26 @@ class Layout:
             self.fill(prev,end,{"thumb"+side:1.})
 
 
-def fit(bm, surface, scale, k):
+def anchors(layout, surface, scale, center):
+    """Sample the visible facial surface, including protrusions missed by nearest fit."""
+    if not layout.profile:
+        return {}
+    tip, width = layout.profile
+    samples = {}
+    for i, p in enumerate(layout.points):
+        if p.y >= 0 or abs(p.x) > .86*width or not tip-2.34*width < p.z < tip+.92*width:
+            continue
+        start = Vector((p.x,-2,p.z))*scale + center
+        hit, normal, _, _ = surface.ray_cast(start, (0,1,0))
+        if hit is None or normal.y > -.07 or abs(hit.y-center.y-p.y*scale) > 1.1*width*scale:
+            continue
+        strength = min(1., (.86-abs(p.x)/width)*4, (.92-(p.z-tip)/width)*4,
+                       (2.34+(p.z-tip)/width)*3)
+        samples[i] = (hit, strength)
+    return samples
+
+
+def fit(bm, surface, scale, k, targets):
     """Progressively trade fairing for surface fidelity. Reject reverse hits."""
     verts = list(bm.verts)
     edges = [list(e.other_vert(v) for e in v.link_edges) for v in verts]
@@ -340,6 +411,9 @@ def fit(bm, surface, scale, k):
                 if loc is not None and normal.dot(v.normal) > .25:
                     amount = min(.38+.04*(step-4),.9)
                     p += (loc-p)*min(amount, scale*.012*10/k/max(1e-10,distance))
+            if v.index in targets:
+                target, weight = targets[v.index]
+                p = p.lerp(target, .46 * weight)
             moves.append(p)
         for v, p in zip(verts, moves):
             v.co = p
@@ -368,7 +442,7 @@ def build(bm, mesh, surface, cfg):
             if any(len(verts[i].link_edges) != 4 or bm.edges.get((verts[ring[j-1]],verts[i])) is None
                    for j,i in enumerate(ring)):
                 raise ValueError("Anello incompleto · "+name)
-    fit(bm,surface,scale,k)
+    fit(bm,surface,scale,k,anchors(layout,surface,scale,Vector(center)))
     folds, crossings, initial = flow.refine_local(bm,True)
     if crossings:
         for iteration in range(44):
@@ -402,8 +476,40 @@ def build(bm, mesh, surface, cfg):
             region.update(e.other_vert(v) for v in list(region) for e in v.link_edges)
         bmesh.ops.smooth_vert(bm,verts=list(region),factor=.48,
                               use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    if layout.profile:
+        # A near-reflex turn at the shoulder can fold with even a very small
+        # forearm weight. Redistribute only poorly conditioned socket corners.
+        sleeve = {i for side in (".L",".R") for row in layout.loops["shoulder"+side]
+                  for i in row}
+        for _ in range(4):
+            region = set()
+            for i in sleeve:
+                for loop in verts[i].link_loops:
+                    u = (loop.link_loop_prev.vert.co-verts[i].co).normalized()
+                    v = (loop.link_loop_next.vert.co-verts[i].co).normalized()
+                    if abs(u.dot(v)) > .89:
+                        region.update(loop.face.verts)
+            if not region:
+                break
+            bmesh.ops.smooth_vert(bm, verts=list(region),factor=.36,
+                                  use_axis_x=True,use_axis_y=True,use_axis_z=True)
     bm.normal_update()
     folds, crossings, _ = flow.refine_local(bm,True)
+    if layout.profile and not folds and not crossings:
+        grid = adaptive.Grid(bm, SimpleNamespace(cfg={"sharp":False}), None)
+        base = grid.points()
+        tip, width = layout.profile
+        band = (base[:,2]-center[2])/scale > tip-2.1*width
+        selected = coords[(coords[:,2]-center[2])/scale > tip-2.2*width]
+        fitted = detail.recover(grid,surface,selected,~band,None)
+        fitted = detail.protect_contacts(base,fitted,grid.faces,None)
+        for v,p in zip(grid.verts, fitted):
+            v.co = p
+        bm.normal_update()
+        if symmetry.count_folds(bm) or flow.intersections(bm):
+            for v,p in zip(grid.verts, base):
+                v.co = p
+            bm.normal_update()
     bones = [(name, parent, list(Vector(a)*scale+Vector(center)), list(Vector(b)*scale+Vector(center)))
              for name,parent,a,b in layout.bones]
     stats = dict(folds=folds,intersections=crossings,initial_intersections=initial,
@@ -437,8 +543,13 @@ def save_skin(folder, layout, bones, bm, inverse):
     np.put_along_axis(weights,keep,0,axis=1)
     weights /= weights.sum(axis=1,keepdims=True)
     mask = np.zeros(count, dtype=np.int32)
-    for i,rows in enumerate(layout.loops.values()):
-        mask[np.array(rows).ravel()] = i+1
+    # Unique vertex label per closed circuit. A shared region ID would also
+    # mark every longitudinal edge joining adjacent anatomical rings.
+    serial = 0
+    for name, rows in layout.loops.items():
+        for row in rows:
+            serial += 1
+            mask[row] = -serial if name.startswith(("eye", "mouth")) else serial
     np.savez(folder/"skin.npz",weights=weights.astype(np.float32),mask=mask)
     return [(name,parent,list(inverse @ Vector(a)),list(inverse @ Vector(b)))
             for name,parent,a,b in bones]
