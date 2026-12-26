@@ -114,7 +114,13 @@ def sample(data, uv, extension="REPEAT", interpolation="Linear"):
     )
 
 
-def sources(obj, materials):
+def sources(obj, mesh, materials):
+    # The UV editor and the renderer may use different layers. Each shader
+    # can override the render default, even when they share an image.
+    layers = mesh.uv_layers
+    default = next((layer for layer in layers if layer.active_render), layers.active)
+    if default is None:
+        raise ValueError("La sorgente valutata non ha coordinate UV")
     cache = {}
     result = {}
     for i in np.unique(materials):
@@ -133,15 +139,19 @@ def sources(obj, materials):
             continue
         if node.type != "TEX_IMAGE" or not node.image or node.image.source == "TILED":
             raise ValueError("Collega una texture immagine direttamente al colore di base")
+        layer = default
         if node.inputs["Vector"].is_linked:
             link = node.inputs["Vector"].links[0]
             if link.from_socket.name != "UV" or link.from_node.type not in {"UVMAP", "TEX_COORD"}:
                 raise ValueError("Usa UV dirette senza nodi di trasformazione")
-            if link.from_node.type == "UVMAP" and link.from_node.uv_map not in {
-                "",
-                obj.data.uv_layers.active.name,
-            }:
-                raise ValueError("Attiva la mappa UV usata dal colore di base")
+            if link.from_node.type == "UVMAP":
+                uv_node = link.from_node
+                if uv_node.from_instancer:
+                    raise ValueError("Le UV dell’istanza non sono disponibili sulla mesh")
+                if uv_node.uv_map:
+                    layer = layers.get(uv_node.uv_map)
+                    if layer is None:
+                        raise ValueError("Mappa UV mancante · " + uv_node.uv_map)
         image = node.image
         if image not in cache:
             w, h = image.size
@@ -158,7 +168,7 @@ def sources(obj, materials):
                 )
             cache[image] = data
         # Sampler settings belong to the node, even for shared image data.
-        result[i] = (cache[image], node.extension, node.interpolation)
+        result[i] = (cache[image], node.extension, node.interpolation, layer.name)
     if not cache:
         raise ValueError("Seleziona l'originale con texture a colori")
     return result
@@ -169,9 +179,19 @@ def bake(obj, mesh, target, size):
     vertices = world(obj, mesh)
     tris = read(mesh.loop_triangles, "vertices", 3)
     corners = read(mesh.loop_triangles, "loops", 3)
-    tex = read(mesh.uv_layers.active.uv, "vector", 2, np.float32)
     materials = read(mesh.loop_triangles, "material_index")
-    images = sources(obj, materials)
+    images = sources(obj, mesh, materials)
+    # Each polygon owns its corners. Assemble one per-loop buffer instead
+    # of retaining an entire UV array for every material.
+    tex = np.zeros((len(mesh.loops), 2), np.float32)
+    maps = {}
+    for slot, src in images.items():
+        if isinstance(src, tuple):
+            maps.setdefault(src[3], []).append(slot)
+    for name, slots in maps.items():
+        uv = read(mesh.uv_layers[name].uv, "vector", 2, np.float32)
+        ids = corners[np.isin(materials, slots)]
+        tex[ids] = uv[ids]
     tree = BVHTree.FromPolygons(vertices.tolist(), tris.tolist(), all_triangles=True)
     scale = np.linalg.norm(np.ptp(vertices, axis=0))
     rgba = np.zeros((size * size, 4), np.float32)
@@ -203,7 +223,7 @@ def bake(obj, mesh, target, size):
             use = materials[t] == material
             source = images[material]
             if isinstance(source, tuple):
-                data, extension, interpolation = source
+                data, extension, interpolation, _ = source
                 rgba[ids[use], :3] = sample(data, uv[use], extension, interpolation)
             else:
                 rgba[ids[use], :3] = source

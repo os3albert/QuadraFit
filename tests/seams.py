@@ -110,7 +110,9 @@ def check_marks():
 def check_separated():
     p = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
     mesh = bpy.data.meshes.new("Panels")
-    mesh.from_pydata(p + [(x + 1, y, z) for x, y, z in p], [], [(0, 1, 2, 3), (4, 5, 6, 7)])
+    mesh.from_pydata(
+        p + [(x + 1, y, z) for x, y, z in p], [], [(0, 1, 2, 3), (4, 5, 6, 7)]
+    )
     mesh.update()
     e = next(e for e in mesh.edges if set(e.vertices) == {1, 2})
     e.use_seam = True
@@ -151,8 +153,12 @@ def check_color():
         coords = np.array([[x, 0.5] for x in (-0.25, 0.25, 0.75, 1.25)])
         for interpolation in ("Closest", "Linear"):
             assert np.allclose(sample(texels, coords, mode, interpolation), expected)
-    assert np.allclose(sample(texels, np.array([[0.45, 0.5]]), "EXTEND", "Closest"), [red])
-    assert np.allclose(sample(texels, np.array([[0.45, 0.5]]), "EXTEND", "Linear"), [[0.6, 0, 0.4]])
+    assert np.allclose(
+        sample(texels, np.array([[0.45, 0.5]]), "EXTEND", "Closest"), [red]
+    )
+    assert np.allclose(
+        sample(texels, np.array([[0.45, 0.5]]), "EXTEND", "Linear"), [[0.6, 0, 0.4]]
+    )
     assert np.allclose(sample(texels, np.array([[0, 0.5]]), "REPEAT"), [[0.5, 0, 0.5]])
     bpy.ops.mesh.primitive_cube_add()
     src = ctx.object
@@ -169,7 +175,18 @@ def check_color():
     img.update()
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
     uv = src.data.uv_layers.active
-    uv.uv.foreach_set("vector", np.tile(np.array([0.0, 0.5], np.float32), len(src.data.loops)))
+    uv.uv.foreach_set(
+        "vector", np.tile(np.array([0.0, 0.5], np.float32), len(src.data.loops))
+    )
+    # Leave the blue working map open. Both Voxel operators must keep
+    # sampling the red render layer even after the evaluated mesh changes.
+    uv.active_render = True
+    working = src.data.uv_layers.new(name="Working")
+    working.uv.foreach_set(
+        "vector", np.tile(np.array([1.0, 0.5], np.float32), len(src.data.loops))
+    )
+    src.data.uv_layers.active_index = 1
+    assert src.data.uv_layers[0].active_render
     src.data.update()
     cfg = ctx.scene.quadraclean
     cfg.resolution = "512"
@@ -209,4 +226,80 @@ check_bands()
 check_marks()
 check_separated()
 check_color()
+
+
+def check_flap_and_maps():
+    # 12 panels, fold at x=10, two faces of return.
+    coords = np.array(
+        [(min(i, 10), j, max(i - 10, 0)) for i in range(13) for j in (0, 1)], float
+    )
+    q = np.array([[2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1] for i in range(12)])
+    g = zone.Graph(
+        coords, q.ravel(), np.full(12, 4), np.zeros(12, int), np.zeros(48, bool)
+    )
+    assert np.array_equal(g.region(1, 1, 35, 3), np.arange(12) < 10)
+    assert np.array_equal(g.region(11, 1, 35, 3), np.arange(12) >= 10)
+    assert g.region(1, 1, 180, 3).all()
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.ops.mesh.primitive_cube_add()
+    src = bpy.context.object
+    me = src.data
+    uv = me.uv_layers
+    uv.active.name = "Display"
+    uv.new(name="Color")
+    uv["Color"].active_render = True
+    uv.active_index = 0
+    for l in uv["Display"].data:
+        l.uv = (0.25, 0.5)
+    for l in uv["Color"].data:
+        l.uv = (0.75, 0.5)
+    mat = bpy.data.materials.new("a")
+    mat.use_nodes = True
+    me.materials.append(mat)
+    img = bpy.data.images.new("source", width=2, height=1)
+    img.pixels.foreach_set(np.array([1, 0, 0, 1, 0, 1, 0, 1], np.float32))
+    img.update()
+    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Closest"
+    shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    tgt = src.copy()
+    tgt.data = me.copy()
+    bpy.context.collection.objects.link(tgt)
+    bpy.context.view_layer.objects.active = tgt
+    src.select_set(False)
+    tgt.select_set(True)
+    clean.atlas.unwrap(tgt.data, 128)
+    out, _ = clean.atlas.bake(src, me, tgt, 128)
+
+    r, g, b = out[:, :3].sum(0)
+    print("Render UV", r, g, b)
+    assert r == b == 0 and g > 1000
+    # Override on just one material, reusing the same image.
+    other = mat.copy()
+    me.materials.append(other)
+    for face in list(me.polygons)[:3]:
+        face.material_index = 1
+    nodes = other.node_tree.nodes
+    tex = next(n for n in nodes if n.type == "TEX_IMAGE")
+    mapping = nodes.new("ShaderNodeUVMap")
+    mapping.uv_map = "Display"
+    other.node_tree.links.new(mapping.outputs["UV"], tex.inputs["Vector"])
+    me.update()
+    mixed, _ = clean.atlas.bake(src, me, tgt, 128)
+    r, g, b = mixed[:, :3].sum(0)
+    print("Two maps", r, g, b)
+    assert r > 500 and g > 500 and b == 0
+    mapping.uv_map = "Unknown"
+    try:
+        clean.atlas.bake(src, me, tgt, 128)
+    except ValueError as exc:
+        assert "Unknown" in str(exc)
+    else:
+        raise AssertionError("Missing UV map silently replaced")
+    assert uv.active.name == "Display" and uv["Color"].active_render
+
+
+check_flap_and_maps()
 print("Seam regressions passed", bpy.app.version_string)

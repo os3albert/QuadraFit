@@ -11,10 +11,10 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 
 if hasattr(bpy.context.scene, "quadrafit"):
-    from bl_ext.user_default.quadrafit import adaptive, detail, facial
+    from bl_ext.user_default.quadrafit import adaptive, detail, facial, profile_fit
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from quadrafit import adaptive, detail, facial
+    from quadrafit import adaptive, detail, facial, profile_fit
 
 # Sample a narrow protrusion on a flat regular patch. No movement on the
 # boundary or the explicitly pinned corner of the feature.
@@ -35,6 +35,38 @@ old = np.linalg.norm(base - source)
 new = np.linalg.norm(fitted - source)
 print("Protrusion residual", old, new)
 assert new < 0.5 * old and np.array_equal(base, g.points())
+# Present the same patch to the face solver, facing -Y. The labelled
+# upper strip and its mirror must remain exact under the local fit.
+for v in g.verts:
+    v.co = (round(v.co.x, 5), 0, round(v.co.y, 5))
+bm.normal_update()
+base = g.points()
+src = source[:, [0, 2, 1]] * [1, -1, 1]
+mirror = facial.mirror_indices(base)
+head = SimpleNamespace(nose=(0, 0), width=1.0, nose_limit=0.1, samples=lambda *_: src)
+bands = (base[g.faces, 2].mean(1) > 0.18).astype(int)
+result = profile_fit.fit(g, head, bands, mirror)
+assert np.array_equal(result[g.faces[bands > 0]], base[g.faces[bands > 0]])
+assert np.allclose(result[mirror], result * [-1, 1, 1], atol=1e-10)
+assert np.array_equal(g.points(), base)
+error = np.linalg.norm(result - src) / np.linalg.norm(base - src)
+print("Relative nose residual", error)
+assert error < 0.6
+assert np.array_equal(profile_fit.fit(g, head, np.ones_like(bands), mirror), base)
+# A density field must affect free vertices, while leaving the rings fixed.
+field = SimpleNamespace(
+    controls=True,
+    cfg={"gain": 2.0},
+    samples=lambda xyz: np.column_stack(
+        (np.exp(-80 * (xyz[:, 0] ** 2 + xyz[:, 2] ** 2)), np.zeros(len(xyz)))
+    ),
+)
+weighted = profile_fit.fit(g, head, bands, mirror, field)
+assert not np.allclose(weighted, result)
+assert np.array_equal(weighted[g.faces[bands > 0]], base[g.faces[bands > 0]])
+assert np.allclose(weighted[mirror], weighted * [-1, 1, 1], atol=1e-10)
+assert np.linalg.norm(weighted - src) < np.linalg.norm(base - src)
+assert np.max(np.linalg.norm(weighted - base, axis=1)) <= 0.26 * (2 / 30) + 1e-5
 bm.free()
 
 # A concavity must be reverted without losing a valid distant displacement.

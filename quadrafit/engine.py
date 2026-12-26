@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import detail
+import profile_fit
 import facial
 import adaptive
 import geometry
@@ -386,6 +387,42 @@ def finish_rows(folder, cfg, field, tree, samples, best):
         bpy.data.meshes.remove(mesh)
 
 
+def fit_profile(bm, grid, head, bands, mirror, pairs, tree, samples, field, best, current):
+    """Trial on the disposable BMesh. Only return coordinates after all checks."""
+    surface = BVHTree.FromBMesh(bm)
+    protected = bands.copy()
+    before = face_errors(head, surface, protected)
+    trial = profile_fit.fit(grid, head, protected, mirror, field)
+    if not np.isfinite(trial).all():
+        return
+    fixed = np.unique(grid.faces[protected > 0])
+    original = grid.points()[fixed]
+    for v, point in zip(grid.verts, trial):
+        v.co = point
+    pairs.sync(bm)
+    if not np.array_equal(original, grid.points()[fixed]):
+        return
+    if symmetry.count_folds(bm) or flow.intersections(bm):
+        return
+    errors = face_errors(head, BVHTree.FromBMesh(bm))
+    if errors["nose"] >= before["nose"] or any(
+        errors[k] > before[k] + 1e-9 for k in ("eye", "mouth")
+    ):
+        return
+    stats = measure(bm, tree, samples, field.cfg["target"])
+    grid.score(stats)
+    adjust_cost(bm, field, stats)
+    for key in ("rms", "peak", "flow_angle", "flow_p95", "seam_angle",
+                "spacing_error", "shape", "area_error"):
+        if key in current and stats[key] > current[key] + 1e-8:
+            return
+    stats["facial_rms"] = {
+        k: [pair[0], errors[k]] for k, pair in best["facial_rms"].items()
+    }
+    stats["profile"] = dict(before=before["nose"], after=errors["nose"])
+    return grid.points(), stats
+
+
 def recover_detail(folder, cfg, field, tree, samples, best):
     """Discard any candidate that degrades the shell or its protected rings."""
     if (best["folds"] or best["intersections"] or best["output"] != (1,2,0)
@@ -432,7 +469,16 @@ def recover_detail(folder, cfg, field, tree, samples, best):
                     or result.get("flow_angle",0) > best.get("flow_angle",0)+.18):
                 continue
             adjust_cost(bm,field,result)
-            mesh.vertices.foreach_set("co", grid.points().astype(np.float32).ravel())
+            saved = grid.points()
+            if best.get("facial") and cfg["mirror"] == "x":
+                try:
+                    trial = fit_profile(bm, grid, head, bands, mirror, pairs, tree,
+                                        samples, field, best, result)
+                    if trial is not None:
+                        saved, result = trial
+                except (ValueError, RuntimeError, np.linalg.LinAlgError):
+                    pass  # Keep the independent snapshot of the accepted detail pass.
+            mesh.vertices.foreach_set("co", saved.astype(np.float32).ravel())
             geometry.save(folder/"detail.npz",mesh)
             (folder/"detail.npz").replace(folder/"out.npz")
             result["detail"] = dict(before=best["rms"],strength=strength)
@@ -443,7 +489,7 @@ def recover_detail(folder, cfg, field, tree, samples, best):
         bpy.data.meshes.remove(mesh)
 
 
-def face_errors(head, surface):
+def face_errors(head, surface, protected=None):
     errors = {}
     for name, center, radii in [
         ("eye", head.eye, (0.27, 0.20)),
@@ -451,9 +497,11 @@ def face_errors(head, surface):
         ("nose", head.nose, (0.22, 0.22)),
     ]:
         local = head.samples(center, np.array(radii) * head.width)
-        errors[name] = float(
-            np.sqrt(np.mean([surface.find_nearest(t)[3] ** 2 for t in local]))
-        )
+        hits = [surface.find_nearest(t) for t in local]
+        if protected is not None and name != "nose":
+            # The socket and lip samples also touch unlabelled transition quads.
+            protected[[hit[2] for hit in hits]] = 1
+        errors[name] = float(np.sqrt(np.mean([hit[3] ** 2 for hit in hits])))
     return errors
 
 

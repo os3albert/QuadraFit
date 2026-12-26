@@ -1,10 +1,20 @@
-# QuadraFit 0.16 · Guida pratica
+# QuadraFit 0.17 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrafit-0.16.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrafit-0.17.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere più regolare la spaziatura dei punti usa [QuadraClean, estensione separata](QUADRACLEAN.md).
+
+## Profilo, pieghe e colore
+
+![Nei test sintetici resta il 23% dell’errore del rilievo, la selezione si ferma a 10 facce e il colore segue la UV del render](docs/profilo-uv.png)
+
+- **Viso.** Imposta Character, simmetria X e anelli occhi e bocca su un personaggio frontale in posa neutra. Avvia la retopologia completa. Quando il motore automatico ha ricostruito un volume chiuso e ha accettato anelli e recupero dettagli, prova a rifinire il naso senza spostare palpebre e labbra. Controlla il profilo in vista laterale e a tre quarti. In **Patch e flussi** segui gli spigoli e verifica che i raccordi restino regolari durante un sorriso. I colori delimitano regioni. La rifinitura conserva la connettività e non aggiunge anelli a Bipede FK.
+- **Giacca.** Posiziona il cursore sul pannello principale. Per la piega a 90° della figura imposta **Piega minima** a 35° e **Chiudi interruzioni** a 3. Il risvolto stretto resta selezionabile a parte. Se vuoi includerlo, attiva **Mantieni selezione** e clicca sul risvolto. Con 180° il filtro angolare è disattivato.
+- **Colore.** Se l’editor mostra una mappa di lavoro, controlla la mappa contrassegnata dalla fotocamera o il nodo UV Map del materiale originale. Il recupero del colore usa quella scelta anche quando due materiali condividono la stessa immagine. [Preparare la sorgente](QUADRACLEAN.md).
+
+La figura riassume tre prove sintetiche. Il 23% indica il residuo rispetto alla griglia piana iniziale del test, senza previsioni sul risultato di un volto reale.
 
 ## Flusso adattivo
 
@@ -139,7 +149,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.3](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrazone-1.3.0.zip) e [QuadraFit 0.16](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.16.0/downloads/0.16.0/quadrafit-0.16.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.4](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrazone-1.4.0.zip) e [QuadraFit 0.17](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrafit-0.17.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
@@ -172,7 +182,7 @@ In Edit Mode contano anche le facce selezionate manualmente. Se il modello è gi
 | --- | --- |
 | ![Selezione incompleta](docs/holes-before.png) | ![53 facce aggiunte](docs/holes-after.png) |
 
-**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.3. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
+**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.4. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
 
 - Durante **Seleziona con clic** o **Mappa densità** usa **H** per provare il riempimento, **Backspace** per annullarlo e **Invio** per confermare. Fuori dall’anteprima H mantiene la normale funzione di Blender e nasconde la selezione.
 - **Area foro max (%)** limita ogni zona rispetto all’area della selezione adiacente. Parti da **10**. Se una zona è troppo grande, aumenta gradualmente il limite e controlla anche il retro. Su un oggetto chiuso una zona piccola completamente circondata può anche essere un dettaglio voluto.

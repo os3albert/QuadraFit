@@ -6,16 +6,16 @@ FLAGS = -b --factory-startup --python-exit-code 1
 build:
 	mkdir -p dist
 	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrafit-0.16.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.17.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadrazone --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrazone-1.3.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrazone-1.4.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadraclean --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadraclean-1.2.0.zip
+	$(BLENDER) -b --command extension validate dist/quadraclean-1.3.0.zip
 
 	mkdir -p dist/quadratexture
 	cp quadratexture/__init__.py quadratexture/blender_manifest.toml quadraclean/atlas.py quadraclean/surface.py quadraclean/LICENSE dist/quadratexture/
 	$(BLENDER) -b --command extension build --source-dir dist/quadratexture --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadratexture-1.1.0.zip
+	$(BLENDER) -b --command extension validate dist/quadratexture-1.2.0.zip
 
 test:
 	$(BLENDER) $(FLAGS) -P tests/smoke.py

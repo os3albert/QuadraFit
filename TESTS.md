@@ -217,6 +217,32 @@ In Blender 5.2.2 LTS su Linux, la norma degli scarti sulla griglia sintetica di 
 
 Il recupero dei dettagli usa tre passi lungo le normali. Combina la proiezione dei vertici sulla sorgente con i residui dei punti della scultura distribuiti sui triangoli della griglia tramite coordinate baricentriche. Il limite di spostamento è il 36% dello spigolo adiacente più corto. Si ripristinano localmente le zone che si ripiegano o si intersecano. Sul percorso automatico dopo il volume si prova anche metà o un quarto dello spostamento. Si conserva la variante solo se migliora la distanza RMS campionata e rispetta i limiti di picco, forma e deviazione delle file. Un errore medio basso può nascondere un difetto locale. Controllare sempre profilo, orecchie e raccordi in posa.
 
+## Controlli della versione 0.17
+
+### Raccordo del naso
+
+Fonte primaria consultata prima dell’implementazione, O. Sorkine e M. Alexa, [As-Rigid-As-Possible Surface Modeling](https://igl.ethz.ch/projects/ARAP/arap_web.pdf), SGP 2007, sezioni 2 e 3. La rotazione locale si stima con una decomposizione ai valori singolari e una correzione del determinante. L’articolo alterna stime locali e una soluzione globale con pesi cotangenti. Qui si usano pesi uniformi e sei passi locali smorzati, insieme a residui baricentrici, regolarizzazione tangenziale delle file e redistribuzione secondo area e densità. Implementazione originale GPL-3.0-or-later, senza codice importato.
+
+Il passaggio richiede un guscio chiuso ricostruito dal motore automatico, simmetria X, anelli accettati e recupero dei dettagli riuscito. Si opera entro il 40% della larghezza stimata del viso dalla punta, in proiezione frontale. Massimo 4.096 quad locali e spostamento massimo del 26% dello spigolo incidente più corto. Valori sperimentali del progetto. Nessuna modifica della connettività. La stima del profilo frontale può fallire con occlusioni o pose estreme.
+
+Le facce campionate per occhi e bocca restano ferme insieme alle fasce etichettate. Il controllo avviene sulla mesh completa. Se fallisce il calcolo o peggiorano aderenza, picco, forma media dei quad, errore di area ponderata, deviazione media o P95 delle file, deviazione sul piano o spaziatura media, si salva la griglia già accettata. Si controllano anche ripiegamenti e intersezioni. La chiave `best.profile` nelle statistiche compare solo quando il passaggio riduce l’errore sul naso. Le distanze interne sono in unità normalizzate. Il controllo geometrico a riposo non certifica una posa o uno skinning.
+
+In prova, agire solo sui punti liberi fra gli anelli poteva spostare la superficie immediatamente adiacente alle orbite. Anche proteggendo le orbite, omettere la densità locale poteva peggiorare la distribuzione delle aree. Le due varianti sono state scartate.
+
+### Regressioni riproducibili
+
+Suite completa con Blender 4.3.2 su Linux. Con gli ZIP installati in Blender 5.2.2 LTS e 5.3.1 sono stati eseguiti `detail`, `seams`, `atlas`, `facial`, `biped`, `paths`, `zones` e `recovery`. Per ripeterli con le estensioni abilitate usa il profilo di installazione e ometti `--factory-startup`.
+
+| Caso sintetico | Verifica |
+| --- | --- |
+| Rilievo gaussiano su griglia, `tests/detail.py` | Il residuo della norma delle distanze fra vertici corrispondenti passa dal 100% della griglia piana al 23,1% dopo il solo adattamento locale. Prova aggiuntiva con densità variabile e verifica dei vincoli di simmetria, spostamento e immobilità degli anelli. |
+| Risvolto a 90°, `tests/seams.py` | Con soglia di piega a 35° e margine 3 si selezionano 10 facce invece di 12. Dal lato corto se ne selezionano 2. Con filtro angolare spento si ottengono tutte e 12. |
+| Due UV, `tests/seams.py` | Su un cubo con atlante 128 × 128 e immagine a due colori, la versione precedente leggeva il rosso dell’editor. Ora legge il verde del render. Si controllano anche due materiali con la stessa immagine, una UV esplicita e un nome mancante. Il conteggio della figura include il margine di colore. |
+| Voxel Remesh con UV diverse, `tests/seams.py` | Su Blender 4.3.2, 48 voxel e 512 px, QuadraClean 1.2 legge 177.116 pixel blu sulla mappa di lavoro. La 1.3 legge tutti i 177.116 pixel rossi previsti sulla mappa di render. Il test verifica anche l’operatore autonomo quando installato. |
+| Altre forme, `tests/recovery.py` | Al pannello aperto, alla foglia, alla lunetta e al blocco si aggiunge un manico sagomato. Si confrontano componenti, caratteristica di Eulero e bordi, e si richiedono solo quad. |
+
+La prova successiva riguarda le pieghe alari del naso in un sorriso asimmetrico e il contatto delle palpebre con bulbi separati su un rig facciale. La prova sintetica in `tests/facial.py` include una chiusura parziale e il sollevamento degli angoli della bocca.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -224,9 +250,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.16.0.zip
+blender -b --command extension validate dist/quadrafit-0.17.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
-blender -b --command extension validate dist/quadrazone-1.3.0.zip
+blender -b --command extension validate dist/quadrazone-1.4.0.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py

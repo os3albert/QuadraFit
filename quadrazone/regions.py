@@ -85,6 +85,7 @@ class Graph:
         hard = (self.angle >= angle) if angle < 180 else np.zeros(len(a), bool)
         if materials:
             hard |= self.material
+        limits = hard.copy()
         barrier = np.zeros(self.n, bool)
         if threshold < 1:
             barrier = self.heat >= threshold
@@ -113,7 +114,9 @@ class Graph:
             )
             return components(self.n, a[plain], b[plain]), np.ones(self.n, bool)
         if gap:
-            a, b = (a[~self.material], b[~self.material]) if materials else (a, b)
+            # Filling the margin must respect the same crease and material
+            # cuts as seed growth, including a flap narrower than the margin.
+            a, b = a[~limits], b[~limits]
             for _ in range(128):
                 keep = ~(core[a] & core[b])
                 a, b = a[keep], b[keep]
@@ -125,6 +128,17 @@ class Graph:
                 labels[a[right]] = labels[b[right]]
                 core[b[left]] = True
                 core[a[right]] = True
+            # A whole panel may be inside the margin. Restore its fallback
+            # components just as for a mesh with no core anywhere.
+            if (~core).any():
+                missing = ~core
+                if threshold < 1:
+                    missing &= self.heat < threshold
+                a, b = self.a, self.b
+                free = ~hard & missing[a] & missing[b]
+                isolated = components(self.n, a[free], b[free])
+                labels[missing] = isolated[missing]
+                core[missing] = True
         return labels, core
 
     def enclosed(self, mask, percent=10, materials=True):

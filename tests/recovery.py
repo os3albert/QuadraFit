@@ -72,8 +72,8 @@ assert stats["best"]["original"] == stats["best"]["output"] == [1, 1, 1]
 assert min(v.co.x for v in out.data.vertices) > 2.8 and cfg.mirror == "x"
 print("Open part recovery passed", bpy.app.version_string)
 
-# A plant lamina, a watch bezel and a sharp architectural block.
-for preset, kind in [("LEAF", "leaf"), ("SOLID", "watch"), ("SOLID", "block")]:
+# A plant lamina, a watch bezel, a turned tool handle and an architectural block.
+for preset, kind in [("LEAF", "leaf"), ("SOLID", "watch"), ("SOLID", "handle"), ("SOLID", "block")]:
     if kind == "leaf":
         bpy.ops.mesh.primitive_grid_add(x_subdivisions=26, y_subdivisions=48)
         for v in ctx.object.data.vertices:
@@ -81,6 +81,12 @@ for preset, kind in [("LEAF", "leaf"), ("SOLID", "watch"), ("SOLID", "block")]:
             v.co.z = 0.25 * v.co.x**2 + 0.15 * v.co.y**2
     elif kind == "watch":
         bpy.ops.mesh.primitive_torus_add(major_segments=64, minor_segments=20)
+    elif kind == "handle":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=32)
+        for v in ctx.object.data.vertices:
+            radius = 0.32 - 0.16 * v.co.z + 0.05 * v.co.z**2
+            v.co.x *= radius
+            v.co.y *= radius
     else:
         bpy.ops.mesh.primitive_cube_add()
         bpy.ops.object.mode_set(mode="EDIT")
