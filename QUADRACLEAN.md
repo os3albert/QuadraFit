@@ -1,6 +1,6 @@
-# QuadraClean 1.3 · Pulire un modello importato
+# QuadraClean 1.3.1 · Pulire un modello importato
 
-[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadraclean-1.3.0.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
+[Scarica QuadraClean per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadraclean-1.3.1.zip) · [Test](TESTS.md#quadraclean) · [Guida a QuadraFit e QuadraZone](GUIDA.md)
 
 Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Python incluso in Blender. Puoi usarla anche senza QuadraFit e QuadraZone.
 
@@ -8,7 +8,7 @@ Estensione autonoma per Blender 4.3 o successivo. Funziona in locale con il Pyth
 
 ## Ripristinare il colore dopo il remesh
 
-La funzione è inclusa in QuadraClean 1.3 ed è disponibile anche come [QuadraTexture 1.2 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadratexture-1.2.0.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
+La funzione è inclusa in QuadraClean 1.3.1 ed è disponibile anche come [QuadraTexture 1.2.1 autonomo](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadratexture-1.2.1.zip). Basta installare uno dei due ZIP. In entrambi i casi usa **Object Mode** e apri il relativo pannello con **N**.
 
 **Se hai ancora l’originale e devi fare il Voxel Remesh**
 
@@ -24,6 +24,8 @@ La funzione è inclusa in QuadraClean 1.3 ed è disponibile anche come [QuadraTe
 4. Verifica le zone vicine fra loro, soprattutto denti, labbra, palpebre, dita e tessuti a contatto. Campioni lontani indica quanti pixel sono stati proiettati a più del 3% della diagonale della sorgente. Anche una distanza piccola può corrispondere allo strato sbagliato.
 
 **Se al bordo compare il colore del lato opposto** apri lo Shader Editor sulla sorgente e controlla **Image Texture → Extension**. Se l’immagine deve finire al bordo, scegli **Extend** e ripeti il trasferimento partendo dalla sorgente integra. Se il motivo si ripete intenzionalmente, lascia **Repeat**. **Mirror** riflette il motivo e **Clip** usa nero fuori immagine nel trasferimento opaco. Ogni nodo conserva la propria modalità. **Closest** legge il pixel più vicino, **Linear** interpola i quattro vicini. Per **Cubic** e **Smart** si usa un’approssimazione bilineare.
+
+**Quale materiale viene letto.** Il trasferimento parte dall’ingresso Surface del nodo Material Output attivo per il motore di render. Segue anche i nodi Reroute fra lo shader e l’uscita. Lascia collegato un Principled BSDF con Image Texture diretta su Base Color. Un vecchio Principled scollegato viene ignorato. Mix Shader e gruppi sul percorso della superficie richiedono di preparare prima una copia semplificata del materiale.
 
 **Più mappe UV.** Se l’ingresso Vector è libero o usa Texture Coordinate → UV, il campionatore legge la mappa attiva per il render. Un nodo UV Map con nome esplicito ha precedenza per quel materiale. Puoi lasciare aperta un’altra mappa nell’editor. Se manca il nome indicato, correggilo sulla sorgente. Le coordinate dell’istanza e i nodi di trasformazione restano esclusi.
 

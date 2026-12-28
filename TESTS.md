@@ -243,6 +243,35 @@ Suite completa con Blender 4.3.2 su Linux. Con gli ZIP installati in Blender 5.2
 
 La prova successiva riguarda le pieghe alari del naso in un sorriso asimmetrico e il contatto delle palpebre con bulbi separati su un rig facciale. La prova sintetica in `tests/facial.py` include una chiusura parziale e il sollevamento degli angoli della bocca.
 
+## Pose del viso e raccordi
+
+### Versione 0.18.0
+
+**Crea pose del viso** lavora sulla griglia quad finita, in coordinate locali. Si attiva solo su una mesh modificabile, indipendente, senza chiavi e con l’attributo intero di faccia `qf_face_rings`. Il comando prepara prima i dati in memoria. Se una posa viene rifiutata, la mesh resta senza nuove chiavi. I tre cursori partono esplicitamente a zero, anche sulle versioni di Blender che inizializzano le nuove chiavi a uno.
+
+**Fonti e metodo.** Il [controllo sperimentale precedente](https://github.com/os3albert/QuadraFit/blob/139d5ea4bd89ab8261c04a2a1129e63f0a94cf55/docs/prova-deformazione.md) ha isolato la compressione indotta dalla posa su un reticolo regolare. Nel [sorgente di PositionBasedDynamics](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/master/PositionBasedDynamics/PositionBasedDynamics.cpp), la funzione `solve_DistanceConstraint` ripartisce fra due estremi, secondo la massa inversa, la correzione della distanza rispetto al riposo. [Licenza MIT del progetto](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/master/LICENSE). Il codice di QuadraFit è originale, GPL-3.0-or-later, senza codice esterno importato.
+
+Qui il movimento è solo lungo Z. Si lascia libero un intervallo di lunghezze. La distanza sul piano XY è fissa, quindi si calcola l’intervallo ammissibile della differenza di quota su ogni spigolo. Venti iterazioni al massimo distribuiscono lo scarto fra gli estremi liberi. Il raccordo diffonde il movimento su tre file di vicini lungo la connettività, con le altre regioni etichettate ferme. Si conserva il segno della differenza di quota quando un’inversione provocherebbe un collasso. Il bersaglio locale è 54–140% della lunghezza iniziale, con una verifica finale al 50–150%. Sono criteri sperimentali del progetto.
+
+**Controlli.** Si calcolano i limiti degli spigoli mossi per tutte le combinazioni dei tre cursori fra 0 e 1. Per ogni spigolo si sommano separatamente i contributi negativi e positivi dei tre spostamenti relativi fra estremi. Il tratto di quota più vicino a zero dà la lunghezza minima. Si controllano anche le sette combinazioni non vuote a metà e fine corsa per concavità, area proiettata e intersezioni fra facce mosse e resto della superficie senza vertici condivisi. Questi 14 campioni non garantiscono assenza di collisioni a ogni istante. Rig, modificatori, occhi separati, mandibola e altre mesh esterne non entrano nel controllo.
+
+### Risultati riproducibili
+
+In `tests/expressions.py`, a parità di posa richiesta e griglia 24 × 24, gli spigoli oltre soglia sono i seguenti.
+
+| Prova sintetica | Maschera netta della 0.17 | Solo raccordo | Raccordo e vincoli |
+| --- | ---: | ---: | ---: |
+| Palpebra parziale | 16 | 6 | 0 |
+| Sorriso | 10 | 0 | 0 |
+
+Si ripete la prova su 12, 24, 36 e 48 quad per lato a metà e fine corsa. Si richiede almeno il 90% dell’escursione massima iniziale. La 0.17 aveva una posa di stress nei test, senza questo operatore. Una prova distinta verifica il rifiuto di uno spigolo che passa per una lunghezza nulla tra due pose con lunghezze finali valide. Le etichette incomplete non devono lasciare neppure la chiave di base.
+
+In `tests/facial.py` rimane la prova originale. Sul manichino finito si aggiungono le tre chiavi, si controllano simmetria e riposo e si misura la mesh valutata da Blender con le tre chiavi attive. In Blender 5.2.2 e 5.3.1 gli spigoli della posa combinata sono fra il 54,0% e il 123,4% della lunghezza di riposo. È una chiusura parziale. Non è una verifica della capacità di chiudere il contorno su una sfera oculare.
+
+In `tests/seams.py` la faccia stretta della scatola di controllo restava inclusa dal recupero dei buchi anche oltre una piega di 90°. Ora a 35° restano selezionate cinque facce e a 180° si selezionano tutte e sei. Su un materiale con due Principled e un Reroute, in Blender 4.3.2, i 5.440 pixel colorati dell’atlante 128 × 128 passano dal verde del nodo scollegato al rosso del ramo attivo. Il controllo del Voxel Remesh con UV diverse resta separato.
+
+**Limiti e prossima prova.** Il raccordo può aumentare la deviazione angolare in posa anche quando riduce gli allungamenti estremi. Il reticolo, la posizione dei poli e le discontinuità a riposo restano invariati. Il prossimo controllo riguarda il cambio di direzione delle file vicino alle commissure e la chiusura asimmetrica su un rig con bulbi oculari. Verificare i contatti prima del trasferimento dei pesi.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -250,9 +279,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.17.0.zip
+blender -b --command extension validate dist/quadrafit-0.18.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
-blender -b --command extension validate dist/quadrazone-1.4.0.zip
+blender -b --command extension validate dist/quadrazone-1.4.1.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
@@ -264,6 +293,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/atlas.py
 blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
+blender -b --factory-startup --python-exit-code 1 -P tests/expressions.py
 blender -b --factory-startup --python-exit-code 1 -P tests/detail.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fairing.py
 blender -b --factory-startup --python-exit-code 1 -P tests/paths.py

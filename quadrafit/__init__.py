@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from bpy.props import BoolProperty, FloatProperty, EnumProperty, IntProperty, PointerProperty
 from mathutils import Matrix, Vector
-from . import drawing, fields, geometry, operators, rig, ai, parts, inspector
+from . import drawing, fields, geometry, operators, rig, ai, parts, inspector, expressions
 
 
 class QFSettings(bpy.types.PropertyGroup):
@@ -466,6 +466,16 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
         row = layout.row(align=True)
         row.operator("object.qf_patches",text="Patch e flussi",icon="MESH_GRID")
         row.prop(cfg,"patch_width",text="Passo")
+        if "qf_face_rings" in obj.data.attributes:
+            keys = obj.data.shape_keys
+            if not keys:
+                layout.operator("object.qf_expressions",icon="SHAPEKEY_DATA")
+            elif all(name in keys.key_blocks for name in expressions.NAMES):
+                header, body = layout.panel("qf_expressions", default_closed=True)
+                header.label(text="Pose del viso")
+                if body:
+                    for name in expressions.NAMES:
+                        body.prop(keys.key_blocks[name], "value", text=name[3:], slider=True)
         if obj.get("qf_rig"):
             box = layout.box()
             box.operator("object.qf_pose_check", icon='POSE_HLT')
@@ -614,7 +624,7 @@ class VIEW3D_PT_quadrafit(bpy.types.Panel):
                 pass
 
 
-classes = (inspector.OBJECT_OT_qf_patches, inspector.OBJECT_OT_qf_layer) + parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
+classes = (expressions.OBJECT_OT_qf_expressions, inspector.OBJECT_OT_qf_patches, inspector.OBJECT_OT_qf_layer) + parts.classes + ai.classes + drawing.classes + operators.classes + rig.classes + (QFSettings, OBJECT_OT_quadrafit, VIEW3D_PT_quadrafit)
 
 
 def register():

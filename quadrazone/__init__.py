@@ -352,7 +352,7 @@ class OBJECT_OT_qz_pick(bpy.types.Operator):
             elif event.type == "H":
                 if self.mask.any():
                     cfg = ctx.scene.quadrazone
-                    holes = self.graph.enclosed(self.mask, cfg.hole_percent, cfg.materials)[0]
+                    holes = self.graph.enclosed(self.mask, cfg.hole_percent, cfg.materials, self.angle)[0]
                     self.commit_mask(self.mask | holes)
             elif event.type == "BACK_SPACE":
                 self.undo_mask()
@@ -430,7 +430,7 @@ class MESH_OT_qz_fill(bpy.types.Operator):
         try:
             graph, _, _, _, hidden = geometry(obj, cfg)
             mask = array(obj.data.polygons, "select", np.bool_) & ~hidden
-            added, count = graph.enclosed(mask, cfg.hole_percent, cfg.materials)
+            added, count = graph.enclosed(mask, cfg.hole_percent, cfg.materials, cfg.angle)
         except ValueError as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
@@ -478,7 +478,7 @@ class OBJECT_OT_qz_extract(bpy.types.Operator):
                 and getattr(ctx.scene.quadrafit, "cap_mode", "OFF") != "OFF"
             ):
                 graph = geometry(src, cfg)[0]
-                added, recovered = graph.enclosed(mask, cfg.hole_percent, cfg.materials)
+                added, recovered = graph.enclosed(mask, cfg.hole_percent, cfg.materials, cfg.angle)
                 mask |= added
                 del graph
             piece = extract(ctx, src, mask, cfg)

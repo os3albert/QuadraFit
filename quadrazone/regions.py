@@ -141,11 +141,15 @@ class Graph:
                 core[missing] = True
         return labels, core
 
-    def enclosed(self, mask, percent=10, materials=True):
+    def enclosed(self, mask, percent=10, materials=True, angle=180):
         """Find complete islands of missed faces without crossing a protected edge."""
         a, b = self.a, self.b
+        # A crease is an exposed side, just like a marked seam. Filtering
+        # it here also prevents support from a neighbouring garment panel.
+        keep = self.angle < angle if angle < 180 else np.ones(len(a), bool)
         if materials:
-            a, b = a[~self.material], b[~self.material]
+            keep &= ~self.material
+        a, b = a[keep], b[keep]
         # Label both sides separately. A gap must have a selected neighbour
         # and a valid neighbour across every side of every face. Missing links
         # include open rims, non-manifold overlaps, hidden faces and marked seams.

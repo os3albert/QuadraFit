@@ -276,6 +276,31 @@ def check_flap_and_maps():
     r, g, b = out[:, :3].sum(0)
     print("Render UV", r, g, b)
     assert r == b == 0 and g > 1000
+    # Leave an earlier Principled node and its image connected to each other,
+    # but only the second shader reaches the active output (via a reroute).
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    output = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+    live = nodes.new("ShaderNodeBsdfPrincipled")
+    live_tex = nodes.new("ShaderNodeTexImage")
+    live_tex.image = img
+    live_tex.interpolation = "Closest"
+    uv_node = nodes.new("ShaderNodeUVMap")
+    uv_node.uv_map = "Display"
+    reroute = nodes.new("NodeReroute")
+    links.new(uv_node.outputs["UV"], live_tex.inputs["Vector"])
+    links.new(live_tex.outputs["Color"], live.inputs["Base Color"])
+    links.new(live.outputs[0], reroute.inputs[0])
+    links.new(reroute.outputs[0], output.inputs["Surface"])
+    connected, _ = clean.atlas.bake(src, me, tgt, 128)
+    r, g, b = connected[:, :3].sum(0)
+    print("Connected shader", r, g, b)
+    assert g == b == 0 and r > 1000
+    links.new(shader.outputs[0], output.inputs["Surface"])
+    nodes.remove(live_tex)
+    nodes.remove(live)
+    nodes.remove(uv_node)
+    nodes.remove(reroute)
     # Override on just one material, reusing the same image.
     other = mat.copy()
     me.materials.append(other)
@@ -301,5 +326,26 @@ def check_flap_and_maps():
     assert uv.active.name == "Display" and uv["Color"].active_render
 
 
+def check_folded_hole():
+    bpy.ops.mesh.primitive_cube_add()
+    obj = ctx.object
+    for v in obj.data.vertices:
+        v.co.z *= 0.1
+    obj.data.update()
+    mask = np.ones(6, bool)
+    mask[next(p.index for p in obj.data.polygons if p.normal.x > 0.9)] = False
+    zone.select(obj, mask)
+    cfg = ctx.scene.quadrazone
+    cfg.hole_percent = 10
+    cfg.angle = 35
+    status = bpy.ops.mesh.qz_fill()
+    print("Folded fill", status, obj.data.total_face_sel)
+    assert status == {"CANCELLED"} and obj.data.total_face_sel == 5
+    cfg.angle = 180
+    assert bpy.ops.mesh.qz_fill() == {"FINISHED"} and obj.data.total_face_sel == 6
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+check_folded_hole()
 check_flap_and_maps()
 print("Seam regressions passed", bpy.app.version_string)

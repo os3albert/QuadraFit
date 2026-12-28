@@ -1,10 +1,23 @@
-# QuadraFit 0.17 · Guida pratica
+# QuadraFit 0.18 · Guida pratica
 
-[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrafit-0.17.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
+[Scarica lo ZIP per Blender](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadrafit-0.18.0.zip) · [Scene di esempio](downloads/0.3.0) · [Misure e test](TESTS.md)
 
 Per isolare un capo vai a [QuadraZone](#selezionare-abiti-e-superfici-con-quadrazone). Per correggere una zona da una foto vai a [Ricostruire una parte da una foto](#ricostruire-una-parte-da-una-foto). Per un personaggio da animare vai a [Bipede FK](#animare-un-personaggio-con-bipede-fk). Per le altre forme segui i passaggi qui sotto.
 
 Per nascondere le linee del reticolo, saldare le divisioni di un GLB o rendere più regolare la spaziatura dei punti usa [QuadraClean, estensione separata](QUADRACLEAN.md).
+
+## Pose del viso
+
+![Manichino sintetico con le pose calcolate dalla mesh finita](docs/pose-viso.png)
+
+1. Parti da un personaggio neutro con Z verso l’alto e viso rivolto verso −Y locale. Usa **Character**, simmetria X e **Anelli occhi e bocca**. Esegui **Retopologia completa** e verifica gli anelli in **Patch e flussi**. Esci dalla visualizzazione prima di proseguire.
+2. Seleziona il risultato in **Object Mode**. Sotto **Patch e flussi** premi **Crea pose del viso**. Servono le etichette degli anelli, una mesh locale indipendente e nessuna chiave di forma preesistente. Le griglie precedenti con le stesse etichette sono utilizzabili. Il comando non appare sul solo rig Bipede FK.
+3. Apri **Pose del viso**. Porta una palpebra a 0,5, poi a 1. Prova la seconda e aggiungi il sorriso. +X e −X sono i lati locali del modello. Per la posa neutra riporta tutti i valori a zero. Puoi animare i cursori come le altre chiavi di forma di Blender.
+4. In vista frontale e a tre quarti controlla la distanza dal bulbo e gli angoli delle labbra. Le palpebre si abbassano solo in parte. Queste tre pose iniziali richiedono una verifica sul tuo rig, specialmente con una mandibola mobile o modificatori. I controlli riguardano la mesh di base e valori da 0 a 1.
+
+Se il controllo rileva contatti, pieghe o spigoli troppo deformati, l’operazione si interrompe prima di aggiungere le chiavi. Verifica che le fasce siano ancora integre. Se hai già chiavi di forma, lavora su una copia indipendente e conserva intatta la versione animata.
+
+**Pieghe e selezioni.** La soglia di **Piega minima** si applica anche a **H**, a **Seleziona buchi interni** e al recupero automatico durante l’estrazione. Per aggiungere una faccia separata da una piega selezionala manualmente oppure porta la soglia a 180° per disattivare il filtro. Questa opzione riguarda la selezione di facce esistenti. Controlla separatamente le impostazioni di chiusura geometrica di QuadraFit.
 
 ## Profilo, pieghe e colore
 
@@ -149,7 +162,7 @@ Se hai più oggetti, selezionali e attiva **Tutte le mesh selezionate**. Con tre
 
 ## Selezionare abiti e superfici con QuadraZone
 
-[Scarica QuadraZone 1.4](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrazone-1.4.0.zip) e [QuadraFit 0.17](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.17.0/downloads/0.17.0/quadrafit-0.17.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
+[Scarica QuadraZone 1.4.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadrazone-1.4.1.zip) e [QuadraFit 0.18](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadrafit-0.18.0.zip). In **Edit → Preferences → Get Extensions → Install from Disk** installa separatamente i due ZIP compressi e abilita le due estensioni. Riavvia Blender dopo l'aggiornamento. QuadraZone funziona anche da solo per selezionare ed estrarre. Per questo flusso bastano Blender e le due estensioni, senza motore AI né installazione di Python.
 
 ![Schema di una giacca con la mappa, il primo clic sul busto e la manica aggiunta alla selezione](docs/zone.svg)
 
@@ -182,7 +195,7 @@ In Edit Mode contano anche le facce selezionate manualmente. Se il modello è gi
 | --- | --- |
 | ![Selezione incompleta](docs/holes-before.png) | ![53 facce aggiunte](docs/holes-after.png) |
 
-**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.4. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
+**Se vedi le facce ma non sono selezionate** premi **Invio** per confermare il clic. In **Edit Mode** attiva la selezione facce con **3** sulla fila superiore della tastiera. Con un solo oggetto in modifica, scegli **N → QuadraZone → Seleziona buchi interni**. Lo stesso [pulsante appare in QuadraFit](docs/holes-fit.png) quando è attivo QuadraZone 1.4.1. Funziona anche con una selezione fatta a mano. Puoi annullare l’operazione dal menu **Edit → Undo**.
 
 - Durante **Seleziona con clic** o **Mappa densità** usa **H** per provare il riempimento, **Backspace** per annullarlo e **Invio** per confermare. Fuori dall’anteprima H mantiene la normale funzione di Blender e nasconde la selezione.
 - **Area foro max (%)** limita ogni zona rispetto all’area della selezione adiacente. Parti da **10**. Se una zona è troppo grande, aumenta gradualmente il limite e controlla anche il retro. Su un oggetto chiuso una zona piccola completamente circondata può anche essere un dettaglio voluto.

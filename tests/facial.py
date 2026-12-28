@@ -121,6 +121,33 @@ stress(
     np.array([p.vertices[:] for p in mesh.polygons]),
     np.array([a.value for a in mesh.attributes["qf_face_rings"].data]),
 )
+# Existing harsh mask above remains an independent stress test.
+assert bpy.ops.object.qf_expressions() == {"FINISHED"}
+assert not bpy.ops.object.qf_expressions.poll()
+keys = mesh.shape_keys.key_blocks
+assert len(keys) == 4 and all(k.value == 0 for k in list(keys)[1:])
+base, plus, minus, smile = [np.array([p.co[:] for p in k.data]) for k in keys]
+assert np.array_equal(base, np.array([v.co[:] for v in mesh.vertices]))
+assert np.allclose(plus[mirror], minus * [-1, 1, 1], atol=2e-6)
+assert np.allclose(smile[mirror], smile * [-1, 1, 1], atol=2e-6)
+edges = np.array([e.vertices[:] for e in mesh.edges])
+length = lambda v: np.linalg.norm(v[edges[:, 1]] - v[edges[:, 0]], axis=1)
+rest = length(base)
+for i, pose in enumerate((plus, minus, smile)):
+    assert np.array_equal(pose[:, :2], base[:, :2])
+    assert np.max(pose[:, 2] - base[:, 2]) > 1e-4
+    keys[i + 1].value = 1
+deps = ctx.evaluated_depsgraph_get()
+evaluated = out.evaluated_get(deps)
+coords = np.array([v.co[:] for v in evaluated.data.vertices])
+assert np.allclose(coords, plus + minus + smile - 2 * base, atol=1e-6)
+ratio = length(coords) / rest
+print("Expression keys", ratio.min(), ratio.max())
+assert ratio.min() >= 0.50 and ratio.max() <= 1.50
+for key in list(keys)[1:]:
+    key.value = 0
+ctx.view_layer.update()
+
 assert bpy.ops.object.qf_patches() == {"FINISHED"}
 assert ctx.object.data.color_attributes.active_color.name.startswith("QF_Patch")
 preview = ctx.object.data

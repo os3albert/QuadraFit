@@ -114,6 +114,30 @@ def sample(data, uv, extension="REPEAT", interpolation="Linear"):
     )
 
 
+def surface_shader(mat):
+    """Resolve the live surface, ignoring unused nodes and following reroutes."""
+    tree = mat.node_tree if mat and mat.use_nodes else None
+    if not tree:
+        return None
+    engine = bpy.context.scene.render.engine
+    target = "CYCLES" if engine == "CYCLES" else "EEVEE" if engine.startswith("BLENDER_EEVEE") else "ALL"
+    output = tree.get_output_node(target)
+    if not output:
+        return None
+    socket = output.inputs["Surface"]
+    seen = set()
+    while socket.is_linked:
+        link = socket.links[0]
+        node = link.from_node
+        if link.is_muted or not link.is_valid or node in seen:
+            return None
+        if node.type != "REROUTE":
+            return node if node.type == "BSDF_PRINCIPLED" and not node.mute else None
+        seen.add(node)
+        socket = node.inputs[0]
+    return None
+
+
 def sources(obj, mesh, materials):
     # The UV editor and the renderer may use different layers. Each shader
     # can override the render default, even when they share an image.
@@ -125,13 +149,9 @@ def sources(obj, mesh, materials):
     result = {}
     for i in np.unique(materials):
         mat = obj.material_slots[i].material if i < len(obj.material_slots) else None
-        shader = (
-            next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-            if mat and mat.node_tree
-            else None
-        )
+        shader = surface_shader(mat)
         if not shader:
-            raise ValueError("Sulla sorgente serve un materiale Principled BSDF")
+            raise ValueError("Collega Principled BSDF alla superficie dell’uscita attiva")
         socket = shader.inputs["Base Color"]
         node = socket.links[0].from_node if socket.is_linked else None
         if node is None:
