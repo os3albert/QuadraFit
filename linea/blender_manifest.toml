@@ -1,0 +1,13 @@
+schema_version = "1.0.0"
+id = "linea"
+version = "1.0.0"
+name = "Linea"
+tagline = "Retopologia a quad con flusso adattivo e simmetria opzionale"
+maintainer = "QuadraFit contributors"
+type = "add-on"
+tags = ["Mesh", "Modeling"]
+blender_version_min = "4.3.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+files = "Exchange temporary geometry with a local Blender process"
