@@ -45,11 +45,12 @@ demo:
 .PHONY: linea test-linea
 linea:
 	mkdir -p dist/linea
-	cp linea/__init__.py linea/blender_manifest.toml linea/weave.py linea/worker.py dist/linea/
+	cp linea/__init__.py linea/blender_manifest.toml linea/weave.py linea/worker.py linea/lathe.py linea/contours.py quadrafit/facial.py dist/linea/
 	cp quadrafit/flow.py quadrafit/cage.py quadrafit/symmetry.py quadrafit/repair.py quadrafit/reconstruct.py quadrafit/LICENSE dist/linea/
 	$(BLENDER) -b --command extension build --source-dir dist/linea --output-dir dist
-	$(BLENDER) -b --command extension validate dist/linea-1.0.0.zip
+	$(BLENDER) -b --command extension validate dist/linea-1.1.0.zip
 
 test-linea: linea
 	$(BLENDER) $(FLAGS) -P tests/linea.py
 	$(BLENDER) $(FLAGS) -P tests/linea_flow.py
+	$(BLENDER) $(FLAGS) -P tests/linea_profiles.py

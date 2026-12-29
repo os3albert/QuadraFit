@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "linea"
-version = "1.0.0"
+version = "1.1.0"
 name = "Linea"
 tagline = "Retopologia a quad con flusso adattivo e simmetria opzionale"
 maintainer = "QuadraFit contributors"

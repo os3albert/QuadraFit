@@ -79,6 +79,19 @@ bpy.ops.mesh.primitive_torus_add(major_segments=64, minor_segments=20)
 apply(ctx.object, "FREE", 1400, 0, False)
 bpy.ops.mesh.primitive_cylinder_add(vertices=64, end_fill_type="NOTHING")
 apply(ctx.object, "FREE", 950, 0, True)
+obj = ctx.object
+assert obj["linea_layout"] == "Profilo" and obj["linea_count"] > 0
+marked = {
+    tuple(sorted(e.vertices))
+    for e, a in zip(obj.data.edges, obj.data.attributes["linea_loops"].data)
+    if a.value
+}
+assert bpy.ops.object.linea_select_loops() == {"FINISHED"}
+bm = bmesh.from_edit_mesh(obj.data)
+assert {
+    tuple(sorted(v.index for v in edge.verts)) for edge in bm.edges if edge.select
+} == marked
+bpy.ops.object.mode_set(mode="OBJECT")
 bpy.ops.mesh.primitive_cube_add()
 obj = ctx.object
 obj.scale.x = 0

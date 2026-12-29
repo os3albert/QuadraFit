@@ -59,6 +59,11 @@ def snapshot(context, obj, folder):
 def display(context, source, folder):
     with np.load(folder / "result.npz") as result:
         p, q, proxy = result["v"], result["f"], bool(result["proxy"])
+        loops, count, layout = (
+            result["loops"],
+            int(result["count"]),
+            str(result["layout"]),
+        )
     if source.name not in context.view_layer.objects or context.mode != "OBJECT":
         raise ValueError("Oggetto o modalità cambiati durante il calcolo")
     mesh = bpy.data.meshes.new(source.name + " · Linea")
@@ -68,12 +73,23 @@ def display(context, source, folder):
             raise ValueError("Mesh non valida")
         mesh.polygons.foreach_set("use_smooth", np.ones(len(q), dtype=bool))
         mesh.update()
+        if count:
+            keys = {tuple(sorted(e)) for e in loops}
+            marks = mesh.attributes.new("linea_loops", "BOOLEAN", "EDGE")
+            values = np.array(
+                [tuple(sorted(e.vertices)) in keys for e in mesh.edges], bool
+            )
+            if values.sum() != len(keys):
+                raise ValueError("Anelli incompleti")
+            marks.data.foreach_set("value", values)
         out = bpy.data.objects.new(mesh.name, mesh)
         context.scene.collection.objects.link(out)
         out.matrix_world = source.matrix_world.copy()
         out.show_wire = out.show_all_edges = True
         out.color = (0.38, 0.68, 0.73, 1)
         out.hide_render = True
+        out["linea_layout"] = layout
+        out["linea_count"] = count
         out["linea_quads"] = len(q)
         out["linea_proxy"] = proxy
         for other in context.selected_objects:
@@ -196,6 +212,43 @@ class LINEA_OT_retopology(bpy.types.Operator):
             ctx.area.tag_redraw()
 
 
+class LINEA_OT_select(bpy.types.Operator):
+    bl_idname = "object.linea_select_loops"
+    bl_label = "Seleziona anelli"
+    bl_description = (
+        "Entra in modifica sugli spigoli degli anelli verificati alla creazione"
+    )
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, ctx):
+        return (
+            ctx.mode == "OBJECT"
+            and ctx.object
+            and ctx.object.type == "MESH"
+            and "linea_loops" in ctx.object.data.attributes
+        )
+
+    def execute(self, ctx):
+        obj = ctx.object
+        mesh = obj.data
+        marks = mesh.attributes["linea_loops"]
+        if marks.domain != "EDGE" or marks.data_type != "BOOLEAN":
+            return {"CANCELLED"}
+        for o in ctx.selected_objects:
+            if o != obj:
+                o.select_set(False)
+        obj.select_set(True)
+        mesh.polygons.foreach_set("select", np.zeros(len(mesh.polygons), bool))
+        mesh.vertices.foreach_set("select", np.zeros(len(mesh.vertices), bool))
+        values = np.empty(len(mesh.edges), bool)
+        marks.data.foreach_get("value", values)
+        mesh.edges.foreach_set("select", values)
+        ctx.tool_settings.mesh_select_mode = (False, True, False)
+        bpy.ops.object.mode_set(mode="EDIT")
+        return {"FINISHED"}
+
+
 class LINEA_PT_panel(bpy.types.Panel):
     bl_label = "Linea"
     bl_category = "Linea"
@@ -220,7 +273,7 @@ class LINEA_PT_panel(bpy.types.Panel):
         if LINEA_OT_retopology._running:
             ui.label(text=LINEA_OT_retopology._label or "Preparazione…", icon="TIME")
             ui.label(text="Esc per annullare")
-        elif ctx.object and "linea_quads" in ctx.object:
+        elif ctx.object and ctx.object.type == "MESH" and "linea_quads" in ctx.object:
             ui.prop(
                 ctx.object,
                 "show_wire",
@@ -228,10 +281,16 @@ class LINEA_PT_panel(bpy.types.Panel):
                 icon="SHADING_WIRE",
                 toggle=True,
             )
+            if ctx.object.get("linea_count"):
+                ui.operator(
+                    "object.linea_select_loops",
+                    text=f"Seleziona {ctx.object['linea_count']} anelli",
+                    icon="EDGESEL",
+                )
             ui.label(text="Anteprima esclusa dal render")
 
 
-classes = (LINEA_Settings, LINEA_OT_retopology, LINEA_PT_panel)
+classes = (LINEA_Settings, LINEA_OT_retopology, LINEA_OT_select, LINEA_PT_panel)
 
 
 def register():

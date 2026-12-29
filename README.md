@@ -1,6 +1,6 @@
 # QuadraFit • Retopologia per Blender
 
-[**Linea 1.0** · Retopology in un clic, estensione autonoma](LINEA.md)
+[**Linea 1.1** · Retopology in un clic, estensione autonoma](LINEA.md)
 
 [QuadraZone 1.4.1](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadrazone-1.4.1.zip) · [QuadraFit 0.18](https://raw.githubusercontent.com/os3albert/QuadraFit/v0.18.0/downloads/0.18.0/quadrafit-0.18.0.zip) · [Guida all’uso](GUIDA.md) · [Demo Blender](downloads/0.3.0) · [Versioni](https://github.com/os3albert/QuadraFit/releases) · [Guida tecnica e test](TESTS.md)
 
