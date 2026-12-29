@@ -114,6 +114,23 @@ def sample(data, uv, extension="REPEAT", interpolation="Linear"):
     )
 
 
+def upstream(socket):
+    """Walk through reroutes only, preserving the actual source socket."""
+    seen = set()
+    while socket.is_linked:
+        link = socket.links[0]
+        node = link.from_node
+        if link.is_muted or not link.is_valid or node in seen or node.mute:
+            raise ValueError("Collegamento disattivato, ciclico o non valido")
+        if node.type != "REROUTE":
+            return link
+        seen.add(node)
+        socket = node.inputs[0]
+    if seen:
+        raise ValueError("Nodo di reindirizzamento scollegato")
+    return None
+
+
 def surface_shader(mat):
     """Resolve the live surface, ignoring unused nodes and following reroutes."""
     tree = mat.node_tree if mat and mat.use_nodes else None
@@ -125,16 +142,9 @@ def surface_shader(mat):
     if not output:
         return None
     socket = output.inputs["Surface"]
-    seen = set()
-    while socket.is_linked:
-        link = socket.links[0]
-        node = link.from_node
-        if link.is_muted or not link.is_valid or node in seen:
-            return None
-        if node.type != "REROUTE":
-            return node if node.type == "BSDF_PRINCIPLED" and not node.mute else None
-        seen.add(node)
-        socket = node.inputs[0]
+    link = upstream(socket)
+    if link and link.from_node.type == "BSDF_PRINCIPLED":
+        return link.from_node
     return None
 
 
@@ -153,15 +163,17 @@ def sources(obj, mesh, materials):
         if not shader:
             raise ValueError("Collega Principled BSDF alla superficie dell’uscita attiva")
         socket = shader.inputs["Base Color"]
-        node = socket.links[0].from_node if socket.is_linked else None
+        color = upstream(socket)
+        node = color.from_node if color else None
         if node is None:
             result[i] = np.array(socket.default_value[:3], np.float32) ** (1 / 2.2)
             continue
-        if node.type != "TEX_IMAGE" or not node.image or node.image.source == "TILED":
+        if (node.type != "TEX_IMAGE" or color.from_socket != node.outputs["Color"]
+                or not node.image or node.image.source == "TILED"):
             raise ValueError("Collega una texture immagine direttamente al colore di base")
         layer = default
-        if node.inputs["Vector"].is_linked:
-            link = node.inputs["Vector"].links[0]
+        link = upstream(node.inputs["Vector"])
+        if link:
             if link.from_socket.name != "UV" or link.from_node.type not in {"UVMAP", "TEX_COORD"}:
                 raise ValueError("Usa UV dirette senza nodi di trasformazione")
             if link.from_node.type == "UVMAP":

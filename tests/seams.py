@@ -296,6 +296,24 @@ def check_flap_and_maps():
     r, g, b = connected[:, :3].sum(0)
     print("Connected shader", r, g, b)
     assert g == b == 0 and r > 1000
+    # The active UV override and RGB feed can each cross several reroutes.
+    for source, target in [(uv_node.outputs["UV"], live_tex.inputs["Vector"]),
+                           (live_tex.outputs["Color"], live.inputs["Base Color"])]:
+        for _ in range(2):
+            via = nodes.new("NodeReroute")
+            links.new(source, via.inputs[0])
+            source = via.outputs[0]
+        links.new(source, target)
+        actual, _ = clean.atlas.bake(src, me, tgt, 128)
+        assert np.array_equal(connected, actual)
+        print("Rerouted atlas", target.name, "identical pixels", len(actual))
+    links.new(live_tex.outputs["Alpha"], live.inputs["Base Color"])
+    try:
+        clean.atlas.sources(src, me, [0])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Alpha mistaken for Color")
     links.new(shader.outputs[0], output.inputs["Surface"])
     nodes.remove(live_tex)
     nodes.remove(live)

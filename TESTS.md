@@ -272,6 +272,32 @@ In `tests/seams.py` la faccia stretta della scatola di controllo restava inclusa
 
 **Limiti e prossima prova.** Il raccordo può aumentare la deviazione angolare in posa anche quando riduce gli allungamenti estremi. Il reticolo, la posizione dei poli e le discontinuità a riposo restano invariati. Il prossimo controllo riguarda il cambio di direzione delle file vicino alle commissure e la chiusura asimmetrica su un rig con bulbi oculari. Verificare i contatti prima del trasferimento dei pesi.
 
+## Raccordi della versione 0.19
+
+### Metodo e ipotesi
+
+Nel [sorgente di Polygon Mesh Processing](https://github.com/pmp-library/pmp-library/blob/main/src/pmp/algorithms/remeshing.cpp#L920-L1033) la funzione `tangential_smoothing` proietta il movimento nel piano tangente per i vertici liberi, tratta separatamente le linee caratteristiche e rispetta i blocchi. Licenza MIT. Implementazione originale GPL-3.0-or-later in QuadraFit, senza codice importato.
+
+L’ipotesi è che una piccola correzione della direzione delle due file opposte riduca le deviazioni residue dopo il raccordo degli anelli. Invece del baricentro, `junctions.proposal` usa per ogni coppia di spigoli opposti la somma delle direzioni tangenti unitarie, pesata con il lato più corto, più un termine di riequilibrio dei passi. Le due metà condividono lo spostamento riflesso. Restano fermi bordi, poli e cambi di materiale rilevati sulla griglia. Il passaggio lascia invariati indici e anelli. Può attenuare uno zigzag, ma non può deviare un percorso attorno a un polo.
+
+Il motore prova in ordine 0,045, 0,030 e 0,015 dalla stessa base. Una proposta deve ridurre la somma delle medie e dei P95 angolari senza peggiorare una singola regione oltre la tolleranza numerica. Il controllo usa le due direzioni a valenza quattro in ciascuna fascia. Si confrontano anche RMS e picco delle distanze dalla sorgente sui due occhi separati, sulla bocca e sul naso, oltre a forma, deviazione globale, pieghe, picco globale e intersezioni. Per l’RMS globale campionato è tollerato un aumento relativo dello 0,1%. La verifica delle tre pose precede la sostituzione atomica della griglia. Un rifiuto conserva il risultato precedente. I limiti sono scelte sperimentali. La voce `best.junctions` in `quadrafit_stats` identifica una correzione accettata.
+
+### Risultati sintetici
+
+In `tests/junctions.py` la stessa griglia artificiale da 240 quad viene misurata con il passaggio spento e acceso. Il test isola il calcolo del movimento senza la fase di accettazione su una scultura. Verifica la simmetria X, un blocco unilaterale esteso al partner, il bordo, le zone esterne e il rifiuto delle fasce mancanti.
+
+| Fascia | Media prima | Dopo | P95 prima | Dopo |
+| --- | ---: | ---: | ---: | ---: |
+| Laterale, ciascun lato | 23,749° | 18,987° | 47,499° | 40,023° |
+| Centrale | 23,749° | 18,737° | 47,499° | 37,474° |
+
+Il test `facial.py` controlla separatamente anelli reali sulla mesh del manichino, simmetria delle facce, pose, anteprima e conservazione della griglia su una sfera. Non richiede l’accettazione della correzione su ogni forma. `biped.py` copre otto pose su un bipede sintetico. Restano da verificare le chiusure complete contro occhi separati e il riposizionamento dei poli negli angoli della bocca su rig di produzione.
+
+- `zones.py` riproduce un pannello denso delimitato da materiale. Prima il clic era rifiutato. Ora recupera 36 facce su 36 senza uscire dal pannello, con margini 0 e 3. La partizione aggiuntiva ha un costo sui grafi con barriere di densità.
+- `seams.py` inserisce due Reroute in serie su ciascun percorso provato. Prima la sorgente veniva rifiutata. Ora tutti i 16.384 pixel coincidono con il controllo diretto sia per Vector sia per Base Color. Il collegamento Alpha è rifiutato. `atlas.py` prova anche il recupero separato e integrato.
+
+Su Linux, con i quattro ZIP installati in profili vuoti, sono passati i 20 script del target test su Blender 5.2.2 LTS. Su 4.3.2 e 5.3.1 sono passati gli otto script junctions, seams, zones, atlas, facial, expressions, fairing e biped. Per provare le estensioni installate avvia Blender senza `--factory-startup`.
+
 ## Riproduzione
 
 Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test` e `make demo`. Per scegliere un eseguibile imposta `BLENDER=/percorso/blender`. Comandi equivalenti per compilazione e test di base
@@ -279,9 +305,9 @@ Con Blender nel PATH, dalla radice del progetto esegui `make build`, `make test`
 ```sh
 mkdir -p dist
 blender -b --command extension build --source-dir quadrafit --output-dir dist
-blender -b --command extension validate dist/quadrafit-0.18.0.zip
+blender -b --command extension validate dist/quadrafit-0.19.0.zip
 blender -b --command extension build --source-dir quadrazone --output-dir dist
-blender -b --command extension validate dist/quadrazone-1.4.1.zip
+blender -b --command extension validate dist/quadrazone-1.4.2.zip
 blender -b --factory-startup --python-exit-code 1 -P tests/smoke.py
 blender -b --factory-startup --python-exit-code 1 -P tests/advanced.py
 blender -b --factory-startup --python-exit-code 1 -P tests/repair.py
@@ -294,6 +320,7 @@ blender -b --factory-startup --python-exit-code 1 -P tests/seams.py
 blender -b --factory-startup --python-exit-code 1 -P tests/adaptive.py
 blender -b --factory-startup --python-exit-code 1 -P tests/facial.py
 blender -b --factory-startup --python-exit-code 1 -P tests/expressions.py
+blender -b --factory-startup --python-exit-code 1 -P tests/junctions.py
 blender -b --factory-startup --python-exit-code 1 -P tests/detail.py
 blender -b --factory-startup --python-exit-code 1 -P tests/fairing.py
 blender -b --factory-startup --python-exit-code 1 -P tests/paths.py

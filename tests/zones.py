@@ -127,3 +127,27 @@ for d in (0, 1):
 print("Mean X, density off/on", scores, flush=True)
 assert scores[1] > scores[0] + 0.001
 print("Zone and mirror tests passed")
+
+
+# A small, tightly sampled panel behind a material boundary. Its entire
+# surface falls above the global density cutoff, including the seed.
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=24, y_subdivisions=24)
+panel=ctx.object
+for label in ("Shirt","Pocket"):
+    panel.data.materials.append(bpy.data.materials.new(label))
+for vert in panel.data.vertices:
+    for i in (0,1):
+        x=vert.co[i]
+        vert.co[i]=.04*x if abs(x)<.26 else x-np.sign(x)*.24
+panel.data.update()
+for face in panel.data.polygons:
+    face.material_index=int(max(abs(x) for x in face.center[:2])<.011)
+mask=np.array([face.material_index==1 for face in panel.data.polygons])
+seed=np.flatnonzero(mask)[18]
+graph=z.geometry(panel,zone)[0]
+assert mask.sum()==36 and graph.heat[mask].min()>.68
+for gap in (0,3):
+    assert np.array_equal(graph.region(seed,.68,25,gap,True),mask)
+    assert not graph.region(0,.68,25,gap,True)[mask].any()
+print("Dense pocket passed",int(mask.sum()))

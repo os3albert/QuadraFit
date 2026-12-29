@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import detail
+import junctions
+import expressions
 import profile_fit
 import facial
 import adaptive
@@ -489,6 +491,94 @@ def recover_detail(folder, cfg, field, tree, samples, best):
         bpy.data.meshes.remove(mesh)
 
 
+def finish_junctions(folder, cfg, field, tree, samples, best):
+    """Trial only on the finished, symmetric winner. Commit atomically."""
+    if (
+        not best.get("facial")
+        or cfg["mirror"] != "x"
+        or cfg["sharp"]
+        or field.guide
+        or cfg["steps"] < 4
+        or best["folds"]
+        or best["intersections"]
+    ):
+        return best
+    started = perf_counter()
+    mesh = geometry.load(folder / "out.npz")
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.normal_update()
+        bands = np.load(folder / "bands.npy", allow_pickle=False)
+        verts = list(bm.verts)
+        mirror = facial.mirror_indices(np.array([v.co[:] for v in verts]))
+        pairs = symmetry.Pairs.from_indices(verts, mirror)
+        grid = adaptive.Grid(bm, field, pairs)
+        base = grid.points()
+        blocked = np.zeros(len(base), bool)
+        for edge in bm.edges:
+            if len({f.material_index for f in edge.link_faces}) > 1:
+                for v in edge.verts:
+                    blocked[v.index] = True
+        head = facial.Head(tree, field.points, cfg)
+        move = junctions.proposal(grid, bands, mirror, blocked)
+        before = junctions.flow_quality(grid, bands)
+        dist = junctions.distances(head, BVHTree.FromBMesh(bm))
+        current = measure(bm, tree, samples, cfg["target"])
+        grid.score(current)
+        for strength in (0.045, 0.03, 0.015):
+            for v, point in zip(verts, base + strength * move):
+                v.co = point
+            pairs.sync(bm)
+            after = junctions.flow_quality(grid, bands)
+            if (after > before + 1.0e-5).any() or after.sum() >= before.sum() - 1.0e-4:
+                continue
+            surface = BVHTree.FromBMesh(bm)
+            now = junctions.distances(head, surface)
+            if (now > dist + 1.0e-8).any():
+                continue
+            if symmetry.count_folds(bm) or flow.intersections(bm):
+                continue
+            result = measure(bm, tree, samples, cfg["target"])
+            grid.score(result)
+            if any(
+                result[k] > current[k] + 1.0e-8
+                for k in ("peak", "flow_angle", "flow_p95", "shape")
+            ):
+                continue
+            # The global bidirectional sample is sparse. Also check every
+            # source point around the displaced rings, including both eyes.
+            if result["rms"] > current["rms"] * 1.001:
+                continue
+            adjust_cost(bm, field, result)
+            mesh.vertices.foreach_set("co", grid.points().astype(np.float32).ravel())
+            # Reject poses that would become invalid on the new grid.
+            q = grid.faces
+            e = np.array([edge.vertices[:] for edge in mesh.edges])
+            p = grid.points()
+            keys = np.array(
+                [expressions.key_delta(p, e, q, bands, k) for k in (0, 10, 20)]
+            )
+            expressions.validate(p, e, q, (p[:, 2] + keys).astype(np.float32) - p[:, 2])
+            result["junctions"] = dict(
+                before=before.tolist(),
+                after=after.tolist(),
+                strength=strength,
+                seconds=perf_counter() - started,
+            )
+            result["facial_rms"] = {
+                k: [best["facial_rms"][k][0], d]
+                for k, d in face_errors(head, surface).items()
+            }
+            geometry.save(folder / "junctions.npz", mesh)
+            (folder / "junctions.npz").replace(folder / "out.npz")
+            return dict(best, **result)
+        return best
+    finally:
+        bm.free()
+        bpy.data.meshes.remove(mesh)
+
+
 def face_errors(head, surface, protected=None):
     errors = {}
     for name, center, radii in [
@@ -791,6 +881,11 @@ def attempt(folder, cfg):
             best = recover_detail(folder,cfg,field,tree,samples,best)
         except (ValueError,RuntimeError) as exc:
             best = dict(best, detail_skip=str(exc))
+    if best.get("facial"):
+        try:
+            best=finish_junctions(folder,cfg,field,tree,samples,best)
+        except (ValueError,RuntimeError) as exc:
+            best=dict(best,junctions_skip=str(exc))
     (folder / "progress").write_text("Trasferimento attributi")
     field.transfer(folder)
     return dict(best=best, history=history, repair=repairs, proxy=proxy, inverse=list(inverse.to_scale()),

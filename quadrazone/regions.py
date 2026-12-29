@@ -104,6 +104,18 @@ class Graph:
         core = ~barrier & (counts[labels] >= minima)
         if not core.any():
             core = ~barrier
+        # An entire island behind a material cut, seam or fold can be
+        # denser than the global threshold. Restore only fully dense panels.
+        # A ridge embedded in a larger panel must still act as a barrier.
+        if threshold < 1 and barrier.any():
+            panel = components(self.n, a[~limits], b[~limits])
+            sparse = np.bincount(panel[self.heat < threshold], minlength=self.n)
+            dense = sparse[panel] == 0
+            if dense.any():
+                internal = dense[a] & dense[b] & ~hard
+                fallback = components(self.n, a[internal], b[internal])
+                labels[dense] = fallback[dense]
+                core[dense] = True
         # Assign the dense border to the nearest surviving region. Work on
         # only unresolved links, excluding seams and material discontinuities.
         if not core.any():
