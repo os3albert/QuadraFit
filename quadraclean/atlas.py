@@ -90,6 +90,36 @@ def pixels(mesh, xyz, size):
 def sample(data, uv, extension="REPEAT", interpolation="Linear"):
     """Apply the image node's border mode to each tap, including the half-pixel rim."""
     h, w = data.shape[:2]
+    if interpolation == "Cubic":
+        # Uniform cubic B-spline. Each tap addresses the *original* image,
+        # including taps up to two texels beyond a UV island's image edge.
+        xy = uv * (w, h) - 0.5
+        origin = np.floor(xy).astype(int)
+        t = xy - origin
+        u = 1.0 - t
+        weights = (u**3, 4 - 6*t*t + 3*t**3, 4 - 6*u*u + 3*u**3, t**3)
+        col, row = origin.T
+        def address(i, size):
+            if extension == "REPEAT":
+                return i % size
+            if extension == "MIRROR":
+                m = i % (2 * size)
+                return np.minimum(m, 2 * size - 1 - m)
+            return i.clip(0, size - 1)
+
+        columns = [address(col + dx, w) for dx in range(-1, 3)]
+        result = np.zeros((len(uv), data.shape[2]), dtype=float)
+        for j, wy in enumerate(weights):
+            y = row + j - 1
+            iy = address(y, h)
+            for i, wx in enumerate(weights):
+                weight = wx[:, 0] * wy[:, 1]
+                if extension == "CLIP":
+                    x = col + i - 1
+                    weight *= (x >= 0) & (x < w) & (y >= 0) & (y < h)
+                result += data[iy, columns[i]] * weight[:, None]
+        return result / 36.0
+
     if extension == "MIRROR":
         uv = 1 - np.abs(uv % 2 - 1)
     if extension in {"EXTEND", "MIRROR"}:

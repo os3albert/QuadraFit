@@ -6,16 +6,16 @@ FLAGS = -b --factory-startup --python-exit-code 1
 build:
 	mkdir -p dist
 	$(BLENDER) -b --command extension build --source-dir quadrafit --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrafit-0.19.0.zip
+	$(BLENDER) -b --command extension validate dist/quadrafit-0.20.0.zip
 	$(BLENDER) -b --command extension build --source-dir quadrazone --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadrazone-1.4.2.zip
+	$(BLENDER) -b --command extension validate dist/quadrazone-1.4.3.zip
 	$(BLENDER) -b --command extension build --source-dir quadraclean --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadraclean-1.3.2.zip
+	$(BLENDER) -b --command extension validate dist/quadraclean-1.3.3.zip
 
 	mkdir -p dist/quadratexture
 	cp quadratexture/__init__.py quadratexture/blender_manifest.toml quadraclean/atlas.py quadraclean/surface.py quadraclean/LICENSE dist/quadratexture/
 	$(BLENDER) -b --command extension build --source-dir dist/quadratexture --output-dir dist
-	$(BLENDER) -b --command extension validate dist/quadratexture-1.2.2.zip
+	$(BLENDER) -b --command extension validate dist/quadratexture-1.3.0.zip
 
 test:
 	$(BLENDER) $(FLAGS) -P tests/smoke.py
@@ -34,6 +34,7 @@ test:
 	$(BLENDER) $(FLAGS) -P tests/facial.py
 	$(BLENDER) $(FLAGS) -P tests/expressions.py
 	$(BLENDER) $(FLAGS) -P tests/junctions.py
+	$(BLENDER) $(FLAGS) -P tests/bilateral.py
 	$(BLENDER) $(FLAGS) -P tests/detail.py
 	$(BLENDER) $(FLAGS) -P tests/fairing.py
 	$(BLENDER) $(FLAGS) -P tests/paths.py

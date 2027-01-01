@@ -47,6 +47,7 @@ shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
 tex = nodes.new("ShaderNodeTexImage")
 img = bpy.data.images.new("source", width=16, height=16)
 tex.image = img
+tex.interpolation = "Cubic"
 rgb = np.array([0.24, 0.47, 0.86, 1], np.float32)
 img.pixels.foreach_set(np.tile(rgb, 16 * 16))
 img.update()

@@ -83,6 +83,7 @@ assert best["facial"]["eye"] >= 3 and best["facial"]["mouth"] >= 3
 assert (
     best["folds"] == best["intersections"] == 0 and best["original"] == best["output"]
 )
+assert set(best["facial_rms"]) == {"eye", "eye_neg_x", "mouth", "nose"}
 assert all(new <= old + 0.00001 for old, new in best["facial_rms"].values())
 # Check the actual finished grid, including the transitions around the rings.
 baseline = best["fairing"]["before"]

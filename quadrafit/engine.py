@@ -394,11 +394,28 @@ def fit_profile(bm, grid, head, bands, mirror, pairs, tree, samples, field, best
     surface = BVHTree.FromBMesh(bm)
     protected = bands.copy()
     before = face_errors(head, surface, protected)
-    trial = profile_fit.fit(grid, head, protected, mirror, field)
-    if not np.isfinite(trial).all():
-        return
-    fixed = np.unique(grid.faces[protected > 0])
-    original = grid.points()[fixed]
+    base = grid.points()
+    # Try both socket halos. If the extra contacts overconstrain the nose,
+    # retain the ring locks but let the unlabelled halo move. Both trials
+    # must pass the same independent source tests on both eyes.
+    fallback = bands.copy()
+    face_errors(head, surface, fallback, protect_negative=False)
+    for mask in (protected, fallback):
+        for v, point in zip(grid.verts, base):
+            v.co = point
+        bm.normal_update()
+        trial = profile_fit.fit(grid, head, mask, mirror, field)
+        if not np.isfinite(trial).all():
+            continue
+        fixed = np.unique(grid.faces[mask > 0])
+        result = check_profile(bm, grid, head, pairs, tree, samples, field,
+                               best, current, before, trial, fixed, base[fixed])
+        if result is not None:
+            return result
+
+
+def check_profile(bm, grid, head, pairs, tree, samples, field,
+                  best, current, before, trial, fixed, original):
     for v, point in zip(grid.verts, trial):
         v.co = point
     pairs.sync(bm)
@@ -408,7 +425,7 @@ def fit_profile(bm, grid, head, bands, mirror, pairs, tree, samples, field, best
         return
     errors = face_errors(head, BVHTree.FromBMesh(bm))
     if errors["nose"] >= before["nose"] or any(
-        errors[k] > before[k] + 1e-9 for k in ("eye", "mouth")
+        errors[k] > before[k] + 1e-9 for k in before if k != "nose"
     ):
         return
     stats = measure(bm, tree, samples, field.cfg["target"])
@@ -473,6 +490,14 @@ def recover_detail(folder, cfg, field, tree, samples, best):
             adjust_cost(bm,field,result)
             saved = grid.points()
             if best.get("facial") and cfg["mirror"] == "x":
+                # Nearest faces can change even if the rings are locked.
+                errors = face_errors(head, BVHTree.FromBMesh(bm))
+                if any(errors[k] > pair[1] + 1e-7
+                       for k, pair in best["facial_rms"].items()):
+                    continue
+                result["facial_rms"] = {
+                    k: [pair[0], errors[k]] for k, pair in best["facial_rms"].items()
+                }
                 try:
                     trial = fit_profile(bm, grid, head, bands, mirror, pairs, tree,
                                         samples, field, best, result)
@@ -535,7 +560,8 @@ def finish_junctions(folder, cfg, field, tree, samples, best):
                 continue
             surface = BVHTree.FromBMesh(bm)
             now = junctions.distances(head, surface)
-            if (now > dist + 1.0e-8).any():
+            if any(rms > dist[k][0] + 1e-8 or peak > dist[k][1] + 1e-8
+                   for k, (rms, peak) in now.items()):
                 continue
             if symmetry.count_folds(bm) or flow.intersections(bm):
                 continue
@@ -568,7 +594,7 @@ def finish_junctions(folder, cfg, field, tree, samples, best):
             )
             result["facial_rms"] = {
                 k: [best["facial_rms"][k][0], d]
-                for k, d in face_errors(head, surface).items()
+                for k, (d, _) in now.items()
             }
             geometry.save(folder / "junctions.npz", mesh)
             (folder / "junctions.npz").replace(folder / "out.npz")
@@ -579,20 +605,9 @@ def finish_junctions(folder, cfg, field, tree, samples, best):
         bpy.data.meshes.remove(mesh)
 
 
-def face_errors(head, surface, protected=None):
-    errors = {}
-    for name, center, radii in [
-        ("eye", head.eye, (0.27, 0.20)),
-        ("mouth", head.lips, (0.42, 0.17)),
-        ("nose", head.nose, (0.22, 0.22)),
-    ]:
-        local = head.samples(center, np.array(radii) * head.width)
-        hits = [surface.find_nearest(t) for t in local]
-        if protected is not None and name != "nose":
-            # The socket and lip samples also touch unlabelled transition quads.
-            protected[[hit[2] for hit in hits]] = 1
-        errors[name] = float(np.sqrt(np.mean([hit[3] ** 2 for hit in hits])))
-    return errors
+def face_errors(head, surface, protected=None, protect_negative=True):
+    return {name: rms for name, (rms, _) in
+            junctions.distances(head, surface, protected, protect_negative).items()}
 
 
 def solve(folder):

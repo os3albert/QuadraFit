@@ -276,6 +276,12 @@ def check_flap_and_maps():
     r, g, b = out[:, :3].sum(0)
     print("Render UV", r, g, b)
     assert r == b == 0 and g > 1000
+    tex.interpolation = "Cubic"
+    smooth, _ = clean.atlas.bake(src, me, tgt, 128)
+    visible = out[:, 1] > 0.99
+    assert np.allclose(smooth[visible, :3], [1/3, 2/3, 0], atol=1.e-6)
+    print("Cubic atlas", visible.sum(), smooth[visible, :3].mean(0))
+    tex.interpolation = "Closest"
     # Leave an earlier Principled node and its image connected to each other,
     # but only the second shader reaches the active output (via a reroute).
     nodes = mat.node_tree.nodes

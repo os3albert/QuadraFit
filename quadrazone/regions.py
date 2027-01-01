@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dual graph of mesh faces. NumPy only, including connected components."""
 
+from collections import deque
+
 import numpy as np
 
 
@@ -140,6 +142,23 @@ class Graph:
                 labels[a[right]] = labels[b[right]]
                 core[b[left]] = True
                 core[a[right]] = True
+            else:
+                # Long dense hems can exceed the vectorized wave budget.
+                # Finish by graph distance, visiting each residual link once.
+                # The links have already been cut at protected boundaries.
+                pending = ~(core[a] & core[b])
+                adj = {}
+                for i, j in zip(a[pending].tolist(), b[pending].tolist()):
+                    adj.setdefault(i, []).append(j)
+                    adj.setdefault(j, []).append(i)
+                queue = deque(i for i in adj if core[i])
+                while queue:
+                    seed = queue.popleft()
+                    for face in adj[seed]:
+                        if not core[face]:
+                            core[face] = True
+                            labels[face] = labels[seed]
+                            queue.append(face)
             # A whole panel may be inside the margin. Restore its fallback
             # components just as for a mesh with no core anywhere.
             if (~core).any():

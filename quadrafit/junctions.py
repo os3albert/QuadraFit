@@ -41,21 +41,24 @@ def flow_quality(grid, bands):
     return np.array(result)
 
 
-def distances(head, surface):
-    out = []
-    for center, radii in [
-        (head.eye, (0.27, 0.2)),
-        (head.lips, (0.42, 0.17)),
-        (head.nose, (0.22, 0.22)),
-    ]:
+def regions(head):
+    # Reflect the search window, never the actual source points.
+    return (
+        ("eye", head.eye, (0.27, 0.20)),
+        ("eye_neg_x", (-head.eye[0], head.eye[1]), (0.27, 0.20)),
+        ("mouth", head.lips, (0.42, 0.17)),
+        ("nose", head.nose, (0.22, 0.22)),
+    )
+
+
+def distances(head, surface, protected=None, protect_negative=True):
+    out = {}
+    for name, center, radii in regions(head):
         points = head.samples(center, np.array(radii) * head.width)
-        # Measure the actual opposite side too. Do not reflect samples.
-        if center == head.eye:
-            other = head.samples((-center[0], center[1]), np.array(radii) * head.width)
-            groups = (points, other)
-        else:
-            groups = (points,)
-        for group in groups:
-            d = np.array([surface.find_nearest(pt)[3] for pt in group])
-            out.append([np.sqrt(np.mean(d * d)), d.max()])
-    return np.array(out)
+        hits = [surface.find_nearest(pt) for pt in points]
+        if protected is not None and name != "nose" and (protect_negative or name != "eye_neg_x"):
+            # Also protect unlabelled transition quads near each socket.
+            protected[[hit[2] for hit in hits]] = 1
+        d = np.array([hit[3] for hit in hits])
+        out[name] = (float(np.sqrt(np.mean(d * d))), float(d.max()))
+    return out
